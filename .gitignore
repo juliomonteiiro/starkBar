@@ -1,0 +1,55 @@
+# SwiftPM e Xcode
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xcarchive
+*.dSYM
+
+# Saídas de build e distribuição
+dist/
+build/
+*.app
+*.dmg
+*.zip
+*.pkg
+*.sha256
+
+# Editores e ferramentas locais
+.vscode/
+.idea/
+.cursor/
+.claude/
+*.swp
+*~
+
+# Segredos e certificados de assinatura
+.env
+.env.*
+*.p12
+*.cer
+*.pem
+*.key
+*.provisionprofile
+
+# macOS
+.DS_Store
+
+# Logs e temporários
+*.log
+*.tmp
+
+# Capturas e evidências nunca entram no repositório
+Documentation/captures/
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.heic
+*.tiff
+*.mov
+*.mp4
+
+# Notas de sessão entre agentes (arquivo local, fora do repositório)
+Documentation/HANDOFF.md

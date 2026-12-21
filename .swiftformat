@@ -1,0 +1,17 @@
+--swiftversion 6.0
+--indent 4
+--tabwidth 4
+--maxwidth 160
+--linebreaks lf
+--commas never
+--semicolons never
+--stripunusedargs closure-only
+--header ignore
+--importgrouping alpha
+--wraparguments before-first
+--wrapparameters before-first
+--wrapcollections before-first
+--closingparen balanced
+--ifdef no-indent
+--disable redundantSelf,wrapMultilineStatementBraces,trailingCommas,blankLinesAtStartOfScope,blankLinesAtEndOfScope,redundantInternal,docComments,preferKeyPath
+--exclude .build,.swiftpm,dist,DerivedData
