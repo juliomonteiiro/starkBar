@@ -1,8 +1,29 @@
 # Contribuindo
 
-Obrigado pelo interesse no Stark Bar. Este guia reúne o que é preciso para compilar, testar e propor mudanças. Licença: **a definir**; até que seja escolhida, combine com a pessoa mantenedora antes de enviar contribuições grandes.
+Obrigado pelo interesse no Stark Bar. Este guia reúne o que é preciso para compilar, testar e propor mudanças. O projeto usa a licença **PolyForm Noncommercial 1.0.0** (código-fonte disponível, mas uso comercial restrito): leia [Licença e contribuições](#licença-e-contribuições) antes de enviar um PR.
 
 Ao participar, você concorda com o [Código de conduta](CODE_OF_CONDUCT.md). Problemas de segurança seguem o [SECURITY.md](SECURITY.md), não o fluxo comum.
+
+## Licença e contribuições
+
+O Stark Bar é distribuído sob a [PolyForm Noncommercial License 1.0.0](LICENSE) (SPDX `PolyForm-Noncommercial-1.0.0`). Isso é uma licença **source-available**: você pode ler, estudar, usar e modificar o código, mas ela **não é open source pela definição da OSI**, porque proíbe o uso comercial.
+
+| Pode (uso não comercial) | Não pode sem uma licença separada |
+| --- | --- |
+| Usar no dia a dia, por hobby, estudo ou pesquisa | Vender o app ou um produto derivado dele |
+| Modificar o código e criar projetos próprios para esses fins | Embutir o código num produto ou serviço comercial |
+| Usar em organizações sem fins lucrativos, escolas, universidades, órgãos públicos e de pesquisa | Usar no trabalho de uma empresa com fins lucrativos (em geral conta como uso comercial; na dúvida, peça licença) |
+| Redistribuir cópias, mantendo o `LICENSE` e a linha `Required Notice:` | Sublicenciar ou transferir a sua licença para outras pessoas |
+
+Uso comercial exige uma licença separada da pessoa autora: abra uma issue no repositório ou use o contato do perfil [juliomonteiiro](https://github.com/juliomonteiiro) no GitHub.
+
+Ao enviar um PR (ou qualquer contribuição), você concorda que:
+
+1. sua contribuição entra sob a mesma licença do projeto (PolyForm Noncommercial 1.0.0);
+2. a pessoa mantenedora pode relicenciar ou licenciar em paralelo (dual-licensing) o projeto inteiro, incluindo a sua contribuição, por exemplo para conceder licenças comerciais;
+3. você tem o direito de contribuir com o que está enviando (é código seu, ou de uma fonte cuja licença permite isso).
+
+Se você não concorda com isso, não envie o PR. Este texto não é aconselhamento jurídico: quem precisar de certeza jurídica sobre o que é ou não uso comercial deve consultar um advogado.
 
 ## Requisitos
 

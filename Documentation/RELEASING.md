@@ -70,4 +70,4 @@ Lembrete: o app usa APIs privadas da Touch Bar. A notarização não as valida e
 - Identidades, certificados (`*.p12`, `*.cer`, `*.provisionprofile`) e credenciais ficam fora do repositório (`.gitignore`).
 - Abrir no login (`SMAppService`) só é confiável com um app assinado de verdade; valide-o no build assinado.
 - Depois de notarizar, o aviso de Gatekeeper do README e do `Scripts/dev.sh package` deixa de ser necessário; atualize os dois.
-- A licença está **a definir**; defina-a antes do primeiro release público.
+- A licença é a [PolyForm Noncommercial 1.0.0](../LICENSE) (source-available; uso comercial exige licença separada do autor). Inclua o `LICENSE` e o aviso `Required Notice:` ao redistribuir o código e deixe isso claro nas notas do release.
