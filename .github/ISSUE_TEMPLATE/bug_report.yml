@@ -1,39 +1,98 @@
 name: Relatar um problema
-description: Algo não funciona como esperado no Stark Bar
+description: Algo no Stark Bar não funciona como deveria
 title: "[Bug] "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Obrigado por ajudar. Antes de enviar, procure nas [issues existentes](https://github.com/juliomonteiiro/starkBar/issues) e leia a seção de solução de problemas do [README](https://github.com/juliomonteiiro/starkBar#perguntas-frequentes-e-solução-de-problemas).
-        **Vulnerabilidades não vão aqui.** Use o relato privado descrito no [SECURITY.md](https://github.com/juliomonteiiro/starkBar/blob/main/SECURITY.md).
+        ## Relatar um problema
+
+        Quanto mais detalhes, mais rápido eu consigo reproduzir e corrigir. Leva uns 3 minutos.
+
+        > **Vulnerabilidade de segurança?** Não use este formulário. Siga o relato privado do [SECURITY.md](https://github.com/juliomonteiiro/starkBar/blob/main/SECURITY.md).
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Antes de enviar
+      options:
+        - label: Procurei nas [issues existentes](https://github.com/juliomonteiiro/starkBar/issues?q=is%3Aissue) e não achei o mesmo problema.
+          required: true
+        - label: Li a [solução de problemas do README](https://github.com/juliomonteiiro/starkBar#perguntas-frequentes-e-solução-de-problemas).
+          required: true
+        - label: Estou usando a versão mais recente do Stark Bar.
+          required: false
+
+  - type: markdown
+    attributes:
+      value: "### O problema"
+
   - type: textarea
     id: what-happened
     attributes:
       label: O que aconteceu
-      description: Descreva o problema e o que você esperava que acontecesse.
-      placeholder: Ao abrir o brilho na Touch Bar, a barra dos agentes some e não volta.
+      description: Conte em poucas frases o que você viu.
+      placeholder: "Ao tocar em brilho na Touch Bar, o controle fecha sozinho depois de alguns segundos."
     validations:
       required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: O que você esperava
+      placeholder: "O controle ficar aberto enquanto eu uso."
+    validations:
+      required: true
+
   - type: textarea
     id: steps
     attributes:
       label: Passos para reproduzir
+      description: Numerados, do zero, de forma que outra pessoa consiga repetir.
       placeholder: |
-        1. Abra um agente e deixe-o trabalhando
+        1. Abra o Claude Code e deixe-o trabalhando
         2. Toque em brilho no Control Strip
-        3. ...
+        3. Arraste o controle por alguns segundos
+        4. Veja o que acontece
     validations:
       required: true
+
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: Com que frequência acontece
+      options:
+        - Sempre
+        - Às vezes
+        - Aconteceu uma vez
+    validations:
+      required: true
+
+  - type: dropdown
+    id: impact
+    attributes:
+      label: Impacto
+      options:
+        - Não consigo usar o app
+        - Atrapalha, mas dá para contornar
+        - Detalhe visual ou pequeno incômodo
+    validations:
+      required: true
+
+  - type: markdown
+    attributes:
+      value: "### Seu ambiente"
+
   - type: input
     id: app-version
     attributes:
       label: Versão do Stark Bar
-      description: Menu do app > Sobre o Stark Bar.
+      description: "Menu do app, **Sobre o Stark Bar**."
       placeholder: "0.3.0"
     validations:
       required: true
+
   - type: input
     id: macos-version
     attributes:
@@ -41,21 +100,23 @@ body:
       placeholder: "macOS 14.7"
     validations:
       required: true
+
   - type: dropdown
     id: mac-model
     attributes:
       label: Tipo de Mac
       options:
-        - Intel com Touch Bar
-        - Apple Silicon (sem Touch Bar)
-        - Intel sem Touch Bar
+        - MacBook Pro com Touch Bar (Intel)
+        - Mac com Apple Silicon (sem Touch Bar)
+        - Mac Intel sem Touch Bar
         - Outro
     validations:
       required: true
+
   - type: dropdown
     id: agent
     attributes:
-      label: Agente envolvido
+      label: Agentes envolvidos
       multiple: true
       options:
         - Claude Code
@@ -64,18 +125,35 @@ body:
         - Gemini CLI
         - Copilot CLI
         - Nenhum em particular
+
   - type: input
     id: agent-version
     attributes:
       label: Versão do agente
       description: Opcional, mas ajuda muito quando o problema envolve hooks.
+      placeholder: "Claude Code 2.0"
+
+  - type: markdown
+    attributes:
+      value: "### Evidências"
+
   - type: textarea
     id: diagnostics
     attributes:
       label: Relatório do diagnóstico
-      description: Menu do ícone > Abrir diagnóstico > Copiar relatório. Ele não inclui prompts, comandos nem leituras de sensores. Revise e apague o que não quiser publicar.
+      description: |
+        Menu do ícone, **Abrir diagnóstico**, **Copiar relatório**. Ele traz o estado dos hooks, da porta e das estatísticas. Não inclui prompts, comandos nem leituras de sensores.
+        Revise e apague o que não quiser publicar.
       render: text
+
+  - type: textarea
+    id: attachments
+    attributes:
+      label: Capturas de tela ou vídeo
+      description: Arraste imagens e vídeos curtos para cá. Ajudam muito em problemas visuais.
+
   - type: textarea
     id: extra
     attributes:
-      label: Capturas de tela, vídeo ou outras informações
+      label: Mais alguma coisa
+      description: Contexto extra, o que já tentou, ou algo que mudou pouco antes do problema.

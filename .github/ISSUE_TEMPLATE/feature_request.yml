@@ -1,22 +1,17 @@
 name: Sugerir uma ideia
-description: Proponha uma melhoria ou um novo recurso
+description: Proponha uma melhoria ou um recurso novo
 title: "[Ideia] "
 labels: ["enhancement"]
 body:
-  - type: textarea
-    id: problem
+  - type: markdown
     attributes:
-      label: Qual problema ou necessidade isso resolve
-      description: Conte o que você tenta fazer hoje e o que atrapalha.
-    validations:
-      required: true
-  - type: textarea
-    id: proposal
-    attributes:
-      label: Como você imagina a solução
-      description: Pode incluir um desenho, exemplo de configuração ou referência de outro app.
-    validations:
-      required: true
+      value: |
+        ## Sugerir uma ideia
+
+        Obrigado por pensar no Stark Bar. Ideias bem explicadas têm muito mais chance de virar realidade.
+
+        > Procure antes nas [issues existentes](https://github.com/juliomonteiiro/starkBar/issues?q=is%3Aissue). Se já houver uma ideia parecida, comente nela.
+
   - type: dropdown
     id: area
     attributes:
@@ -28,8 +23,47 @@ body:
         - Preferências e Diagnóstico
         - HUD e barra de menus
         - Instalação e distribuição
+        - Documentação
         - Outra
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: O problema ou a necessidade
+      description: O que você tenta fazer hoje e o que atrapalha.
+      placeholder: "Uso cinco agentes ao mesmo tempo e não sei qual terminou sem olhar a barra."
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Como você imagina a solução
+      description: Pode incluir um desenho, exemplo de configuração ou referência de outro app.
+      placeholder: "Um aviso sonoro opcional quando um agente terminar."
+    validations:
+      required: true
+
   - type: textarea
     id: alternatives
     attributes:
       label: Alternativas que você considerou
+      description: Como você resolve isso hoje, ou outras ideias.
+
+  - type: dropdown
+    id: importance
+    attributes:
+      label: Importância para você
+      options:
+        - Essencial para o meu uso
+        - Ajudaria bastante
+        - Seria legal ter
+
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribuição
+      options:
+        - label: Posso ajudar a implementar ou testar essa ideia.

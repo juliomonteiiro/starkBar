@@ -1,8 +1,11 @@
-blank_issues_enabled: true
+blank_issues_enabled: false
 contact_links:
   - name: Vulnerabilidade de segurança
     url: https://github.com/juliomonteiiro/starkBar/security/advisories/new
-    about: Reporte em privado. Não abra uma issue pública para vulnerabilidades.
+    about: Relate em privado. Nunca abra uma issue pública para vulnerabilidades.
+  - name: Solução de problemas e perguntas frequentes
+    url: https://github.com/juliomonteiiro/starkBar#perguntas-frequentes-e-solução-de-problemas
+    about: Veja primeiro se o seu caso já tem resposta no README.
   - name: Licença e uso comercial
     url: https://github.com/juliomonteiiro
     about: O uso comercial exige licença separada. Fale com o autor pelo perfil do GitHub.
