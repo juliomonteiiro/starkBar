@@ -210,6 +210,13 @@ write_checksum() {
   (cd -- "${file:h}" && shasum -a 256 -- "${file:t}" > "${file:t}.sha256")
 }
 
+release_bundle_registration() {
+  local lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+  [[ -d "$APP_BUNDLE" ]] || return 0
+  [[ -x "$lsregister" ]] && "$lsregister" -u "$APP_BUNDLE" >/dev/null 2>&1 || true
+  rm -rf -- "$APP_BUNDLE"
+}
+
 cmd_package() {
   local build=1 output="$BUILD_DIR" version basename zip dmg staging
   local -a arch_args artifacts
@@ -263,6 +270,7 @@ cmd_package() {
     warn "não foi possível gerar o .dmg; use o .zip."
   fi
 
+  release_bundle_registration
   print --
   print -- "Pacotes gerados (versão $version):"
   local artifact
