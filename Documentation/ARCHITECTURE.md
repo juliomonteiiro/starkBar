@@ -103,6 +103,36 @@ hook -> HookEventParser -> AssistantEvent (toolFailed, subagentStarted/Stopped, 
 
 ## Sessões e expiração
 
+Ciclo de vida de uma sessão (estados de `AssistantState`; os rótulos são os sinais de `AssistantEventKind` e os tempos, os padrões):
+
+```mermaid
+stateDiagram-v2
+  [*] --> inactive
+  inactive --> idle: sessionStart
+  inactive --> thinking: promptSubmitted
+  idle --> thinking: promptSubmitted
+  thinking --> working: toolStarted
+  working --> thinking: toolFinished
+  thinking --> waiting: permissionRequested
+  working --> waiting: permissionRequested
+  waiting --> thinking: toolFinished ou toolFailed
+  thinking --> completed: turnCompleted
+  working --> completed: turnCompleted
+  thinking --> error: turnFailed
+  working --> error: turnFailed
+  thinking --> idle: turnAborted
+  working --> idle: turnAborted
+  waiting --> idle: turnAborted
+  completed --> idle: feedback de 4,2 s
+  error --> idle: feedback de 5 s
+  thinking --> idle: sem sinal por 10 min
+  working --> idle: sem sinal por 10 min
+  waiting --> idle: pedido órfão por 5 min
+  idle --> inactive: sem sinal por 30 min
+  idle --> inactive: sessionEnded
+  inactive --> [*]: removida após 5 min
+```
+
 - `StateMachine.accepts(_:in:)` decide se um evento vale para o estado atual da sessão (regras de eventos tardios em `TOUCHBAR.md`); `nextState` calcula o novo estado. Uma sessão ausente conta como inativa.
 - `SessionTimeouts` reúne os tempos que não são preferência: janela de deduplicação (0,35 s), timeout do `waiting` órfão (5 min), janela da ferramenta em curso (30 min), retenção de sessões inativas (5 min), limite de sessões (64) e intervalo de conferência (20 s). Inatividade (30 min) e trabalho parado (10 min) continuam em `StarkBarPreferences`.
 - `AgentSession.toolInFlight` fica verdadeiro de `toolStarted` até `toolFinished`, `toolFailed`, novo prompt ou fim do turno, e amplia as janelas de trabalho e de inatividade.
@@ -120,6 +150,25 @@ Modos de integração: `IntegrationMode` (`cliHooks`, `alternativeCommand`, `ide
 Consumidores: `RequestValidator` resolve a rota por `AgentCatalog.source(forRoute:)` (rota desconhecida é 404); `HookEventParser` delega `eventKind` ao adaptador e lê o `cwd` do payload como caminho validado (`workingDirectory`, que alimenta a ação "abrir pasta da sessão"); `HookConfigurationManager`, `HookInstallPreview` e `HookTargetStatus` trabalham por `AgentSource` (`install`/`uninstall`/`status`; o padrão é `AgentCatalog.installableSourceSet`; quem não tem instalador lança `HookConfigurationError.notSupportedYet` antes de gravar qualquer coisa). As listas da interface (Assistentes, Aparência, prévia, simulador, Diagnóstico, guia, aba Hooks) derivam de `MascotKind.allCases` e do catálogo.
 
 Seleção de faixas: `LaneBuilder` produz cinco lanes (com `lastActivityAt`). `LaneSelector` (`State/`, puro) aplica `BarPreferences` por `BarSelectionPolicy`: modo (`todos` ou `limitar` de 1 a 8), critério (urgência, ordem fixa ou mais recente), agentes fixados e ociosos esmaecidos ou ocultos; no critério de urgência a ordem é espera, erro, trabalhando, pensando e o resto, depois atividade mais recente e a ordem escolhida. `BarSlotLayout` calcula lado e espaço dos hologramas a partir da contagem (orçamento de 150 pt: cinco agentes ficam em slots de 26,5 pt e largura de 148,5 pt) e `TouchBarStatusView` apresenta só os escolhidos, com `invalidateIntrinsicContentSize` a cada mudança. A barra global é reafirmada a cada `refreshPresentation` (`present` vira `reassert`, com o limitador de 0,18 s), sem dispensar e reapresentar, então não há piscada. `DemoScript.steps(for:)` toca todos os agentes ligados.
+
+Fluxo da seleção de faixas (`LaneSelector.select(lanes:policy:)`):
+
+```mermaid
+flowchart TD
+  L["Cinco faixas, uma por agente"] --> EN{"Agente ligado?"}
+  EN -- "não" --> H1["Oculta: desligado"]
+  EN -- "sim" --> EL{"Ativo, fixado ou ociosos esmaecidos?"}
+  EL -- "não" --> H2["Oculta: ocioso"]
+  EL -- "sim" --> MD{"Modo da barra"}
+  MD -- "todos" --> ALL["Mostra todas as elegíveis"]
+  MD -- "limitar" --> PIN["Fixados entram primeiro"]
+  PIN --> RK["Ordena as demais pelo critério: urgência, ordem fixa ou mais recente"]
+  RK --> CUT["Preenche os slots que sobram: limite menos fixados"]
+  CUT --> OVER["Excedentes ficam ocultos"]
+  ALL --> LAY["Reordena pela ordem das Preferências"]
+  CUT --> LAY
+  LAY --> BSL["BarSlotLayout calcula lado e espaço dos slots"]
+```
 
 Efeitos multiagente: `MultiAgentEffectsPlan` (`TouchBar/`, puro) recebe as faixas, a intensidade (`BarPreferences.effectsIntensityPercent`) e Reduzir Movimento e devolve o plano: agente ativo (escala e halo), ociosos esmaecidos, alerta de espera (âmbar) ou de erro (vermelho) com período por urgência, selo de contagem, arcos de energia entre vizinhos ativos e pulso de transição. `MultiAgentEffectsLayer`, `AgentAlertLayers` e `EnergyLinkLayers` o desenham por cima dos hologramas; intensidade 0 desliga tudo e Reduzir Movimento troca pulsos por brilho estático.
 
@@ -374,6 +423,27 @@ API só de teste (`isAnimating`, `spinners`, `infiniteAnimationKeys`...) fica em
 ## Portabilidade
 
 Núcleo portável: estado (`State/`), sessões (`Session/`), parser e catálogo de hooks (`Hooks/`), adaptadores e catálogo de agentes (`Agents/`), preferências (`Core/*Preferences*`), seleção de lanes e `PresentationResolution`/`MenuBarModel`. Esses arquivos só importam `Foundation`; `PortableCoreImportsTests` mantém uma lista explícita deles e falha se algum importar `AppKit`, `Network`, `SwiftUI` ou outro framework de plataforma (e varre `Agents/`, `State/`, `Session/` e `Hooks/` mesmo para arquivos fora da lista).
+
+```mermaid
+flowchart TB
+  subgraph PORT["Núcleo portável: só Foundation"]
+    ST["State e Session"]
+    HK["Hooks: parser e catálogo de eventos"]
+    AG["Agents: catálogo e adaptadores"]
+    PF["Preferências"]
+    SEL["LaneSelector, PresentationResolution e MenuBarModel"]
+  end
+  CT["PlatformServices: LocalEventServing, ExternalOpening, ApplicationFocusing, PreferencesPersisting, PresentationSurfaceController"]
+  subgraph PLAT["Camada de plataforma: macOS hoje"]
+    SRV["LocalHTTPServer com Network"]
+    UI["TouchBar, HUD, barra de menus e janelas com AppKit"]
+    STO["PreferencesStore com UserDefaults"]
+    FOC["Foco de apps e abertura de URLs"]
+    PRIV["Integration: APIs privadas e item de login"]
+  end
+  PORT --- CT
+  CT --- PLAT
+```
 
 Camada de plataforma (macOS hoje): apresentação (`TouchBar/`, `App/Presentation/`, janelas), servidor HTTP (`LocalHTTPServer`, `Network`), foco e abertura de apps/URLs (`WorkspaceControlling`, `TapActionSystem`), armazenamento de preferências (`PreferencesStore`, `UserDefaults`) e APIs privadas (`Integration/`). Os contratos pequenos que um porte Linux ou Windows implementaria ficam em `App/Presentation/PlatformServices.swift`: `LocalEventServing` (servidor local), `ExternalOpening` (abrir URL e copiar), `ApplicationFocusing` (focar app), `PreferencesPersisting` (armazenamento) e `PresentationSurfaceController` (apresentação), reunidos em `PlatformServices`. Nenhum porte está implementado; o coordenador ainda não recebe um `PlatformServices` e usa as implementações macOS diretamente (pendência no `ROADMAP.md`). A sondagem de Touch Bar do roteador (`TouchBarCapability.liveProbe`) guarda o resultado por 30 s; a primeira consulta, na abertura do app, ainda roda `ioreg` e `pgrep` na thread principal.
 

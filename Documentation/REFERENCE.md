@@ -159,6 +159,198 @@ Cada agente guarda um `IntegrationMode`; as Preferências (Assistentes) só ofer
 
 Mudar de modo remove a instalação do modo anterior (por exemplo, ir de `notify` para hooks apaga a chave `notify` do Stark Bar).
 
+## Rotas HTTP
+
+O servidor escuta só em `127.0.0.1:<porta>` (padrão 53777). Os exemplos desta seção e da seguinte foram executados contra uma instância de teste, e cada payload sai das fixtures dos testes ou do comportamento verificado do parser.
+
+| Rota | Método | Quem envia | Resposta |
+| --- | --- | --- | --- |
+| `/health` | `GET` | você (diagnóstico) | `200` com `{"ok":true,"service":"starkbar"}` |
+| `/v1/hooks/claude` | `POST` | HTTP hook do Claude Code | `200` sem corpo |
+| `/v1/hooks/cursor` | `POST` | encaminhador (`cursor`) | `200` sem corpo |
+| `/v1/hooks/codex` | `POST` | encaminhador (`codex`) | `200` sem corpo |
+| `/v1/hooks/gemini` | `POST` | encaminhador (`gemini`) | `200` sem corpo |
+| `/v1/hooks/copilot` | `POST` | encaminhador (`copilot`) | `200` sem corpo |
+| `/v1/events` | `POST` | `Scripts/dev.sh` e o simulador do Diagnóstico | `200` sem corpo |
+
+Todo `POST` exige `Content-Type: application/json`, `X-StarkBar-Hook: starkbar`, nenhum `Origin` e `Host` igual a `127.0.0.1:<porta>` ou `localhost:<porta>`. As falhas respondem `{"ok":false}` com 400 (corpo vazio, JSON inválido ou que não é objeto), 403 (`Origin`, `Host` ou cabeçalho do hook), 404 (rota), 405 (método), 408, 411, 413, 415, 431 ou 503; a tabela completa e um `curl` por rota estão no [README](../README.md#2-enviar-eventos-com-curl). Um `200` só diz que a requisição era válida: um `hook_event_name` que o agente não instala, ou um payload sem `session_id`, é descartado depois (e vai para o log).
+
+## Hooks instalados por agente
+
+Como ler as tabelas: a coluna **Sinal** é o `AssistantEventKind` que o adaptador devolve e a tabela abaixo diz o que cada sinal faz com o estado da sessão (`StateMachine`).
+
+| Sinal | Efeito |
+| --- | --- |
+| `sessionStart` | cria a sessão ociosa (sem holograma) |
+| `promptSubmitted` | pensando |
+| `toolStarted` | trabalhando |
+| `toolFinished` | volta a pensando (só dentro de um turno) |
+| `toolFailed` | glitch de falha; esperando vira pensando, o resto não muda |
+| `thinkingTick` | pensando, só a partir de ocioso, pensando ou trabalhando |
+| `subagentStarted` / `subagentStopped` | atualiza os satélites; o estado não muda |
+| `permissionRequested` | esperando |
+| `notification` | `permission_prompt`, `elicitation_dialog`, `elicitation_url_dialog` e `agent_needs_input` levam a esperando (dentro de um turno); `idle_prompt` e `agent_completed`, a ocioso; os demais tipos não mudam nada |
+| `turnCompleted` | concluído |
+| `turnFailed` | erro |
+| `turnAborted` | ocioso, sem erro |
+| `sessionEnded` | inativo |
+
+### Claude Code (JARVIS), `POST /v1/hooks/claude`
+
+| Evento | Sinal |
+| --- | --- |
+| `SessionStart` | `sessionStart` |
+| `UserPromptSubmit` | `promptSubmitted` |
+| `PreToolUse` | `toolStarted` |
+| `PostToolUse` | `toolFinished` |
+| `PostToolUseFailure` | `toolFailed` (com `is_interrupt`, `turnAborted`) |
+| `SubagentStart` / `SubagentStop` | `subagentStarted` / `subagentStopped` (`agent_id`) |
+| `PermissionRequest` | `permissionRequested` |
+| `Notification` | `notification` (`notification_type`) |
+| `Stop` | `turnCompleted` |
+| `StopFailure` | `turnFailed` |
+| `Interrupt` | `turnAborted` (Claude Code 2.1.335 ou superior) |
+| `SessionEnd` | `sessionEnded` |
+
+Payload mínimo aceito (o Claude Code envia o payload inteiro; o servidor descarta tudo fora da lista fechada):
+
+```json
+{"hook_event_name":"PermissionRequest","session_id":"demo-claude","tool_name":"Bash"}
+```
+
+Entrada gravada em `~/.claude/settings.json` (uma por evento, com a porta atual):
+
+```json
+{
+  "hooks": {
+    "PermissionRequest": [
+      { "hooks": [ { "type": "http", "url": "http://127.0.0.1:53777/v1/hooks/claude", "headers": { "X-StarkBar-Hook": "starkbar" }, "timeout": 2 } ] }
+    ]
+  }
+}
+```
+
+### Cursor (ULTRON), `POST /v1/hooks/cursor`
+
+| Evento | Sinal |
+| --- | --- |
+| `sessionStart` / `sessionEnd` | `sessionStart` / `sessionEnded` |
+| `beforeSubmitPrompt` | `promptSubmitted` |
+| `preToolUse` / `postToolUse` | `toolStarted` / `toolFinished` |
+| `postToolUseFailure` | `toolFailed` |
+| `subagentStart` / `subagentStop` | `subagentStarted` / `subagentStopped` (sem identificador) |
+| `stop` | `turnCompleted`; com `status` `aborted`, `turnAborted`; com `error`, `turnFailed` |
+| `afterAgentThought` | `thinkingTick` |
+
+O Cursor não tem evento de permissão nem de interrupção. O encaminhador recebe o JSON do hook no stdin (aqui com campos que nunca saem da máquina) e envia só os metadados:
+
+```json
+{"hook_event_name":"preToolUse","conversation_id":"conv-1","tool_name":"Shell","command":"rm -rf /","prompt":"segredo","cwd":"/Users/voce/projeto"}
+```
+
+```json
+{"hook_event_name": "preToolUse", "session_id": "conv-1", "tool_name": "Shell", "source": "cursor", "cwd": "/Users/voce/projeto"}
+```
+
+O primeiro é a entrada; o segundo, o corpo enviado ao servidor (o encaminhador respondeu `{"permission":"allow"}` e saiu com 0). Entrada gravada em `~/.cursor/hooks.json`:
+
+```json
+{ "version": 1, "hooks": { "preToolUse": [ { "command": "./hooks/starkbar-forward-event.sh cursor" } ] } }
+```
+
+### Codex CLI (FRIDAY), `POST /v1/hooks/codex`
+
+| Evento | Sinal |
+| --- | --- |
+| `SessionStart` / `SessionEnd` | `sessionStart` / `sessionEnded` |
+| `UserPromptSubmit` | `promptSubmitted` |
+| `PreToolUse` / `PostToolUse` | `toolStarted` / `toolFinished` |
+| `PermissionRequest` | `permissionRequested` |
+| `SubagentStart` / `SubagentStop` | `subagentStarted` / `subagentStopped` (`agent_id`) |
+| `Stop` | `turnCompleted` |
+| `Interrupt` | `turnAborted` |
+
+O Codex não tem evento de falha de ferramenta nem de erro de turno. Entrada e corpo enviado (a resposta do encaminhador é `{}`):
+
+```json
+{"hook_event_name":"Stop","session_id":"sessao-codex","last_assistant_message":"segredo"}
+```
+
+```json
+{"hook_event_name": "Stop", "session_id": "sessao-codex", "source": "codex"}
+```
+
+Entrada gravada em `~/.codex/hooks.json`:
+
+```json
+{ "hooks": { "PermissionRequest": [ { "hooks": [ { "type": "command", "command": "\"$HOME/.codex/hooks/starkbar-forward-event.sh\" codex", "timeout": 2 } ] } ] } }
+```
+
+No modo `notify`, o `~/.codex/config.toml` ganha (na porta padrão) e o Codex passa o JSON do fim de turno como último argumento, que o encaminhador converte em `Stop` com o `thread-id` como sessão:
+
+```toml
+# starkbar:notify
+notify = ["/Users/voce/.codex/hooks/starkbar-forward-event.sh", "codex", "--notify"]
+```
+
+```bash
+starkbar-forward-event.sh codex --notify '{"type":"agent-turn-complete","thread-id":"thr-1","cwd":"/Users/voce/projeto","last-assistant-message":"segredo"}'
+```
+
+### Gemini CLI (EDITH), `POST /v1/hooks/gemini`
+
+| Evento | Sinal |
+| --- | --- |
+| `SessionStart` / `SessionEnd` | `sessionStart` / `sessionEnded` |
+| `BeforeAgent` | `promptSubmitted` |
+| `BeforeTool` | `toolStarted` |
+| `AfterTool` | `toolFinished`; com `tool_failed` verdadeiro ou `tool_response.error`, `toolFailed` |
+| `AfterAgent` | `turnCompleted` |
+| `Notification` | `notification`; com `notification_type` `ToolPermission`, `permissionRequested` |
+
+O Gemini não tem eventos de subagente nem de cancelamento. Corpo enviado para uma ferramenta que falhou, e payload de permissão:
+
+```json
+{"hook_event_name": "AfterTool", "session_id": "g1", "tool_name": "read_file", "source": "gemini", "tool_failed": true}
+```
+
+```json
+{"hook_event_name":"Notification","session_id":"demo-gemini","notification_type":"ToolPermission"}
+```
+
+Entrada gravada em `~/.gemini/settings.json` (o `<HOME>` é o caminho absoluto da sua pasta pessoal):
+
+```json
+{ "hooks": { "BeforeTool": [ { "hooks": [ { "type": "command", "name": "starkbar", "timeout": 2000,
+  "command": "[ -x '<HOME>/.gemini/hooks/starkbar-forward-event.sh' ] && '<HOME>/.gemini/hooks/starkbar-forward-event.sh' gemini || echo '{}'" } ] } ] } }
+```
+
+### Copilot CLI (Vision), `POST /v1/hooks/copilot`
+
+| Evento | Sinal |
+| --- | --- |
+| `SessionStart` / `SessionEnd` | `sessionStart` / `sessionEnded` |
+| `UserPromptSubmit` | `promptSubmitted` |
+| `PreToolUse` / `PostToolUse` | `toolStarted` / `toolFinished` |
+| `PostToolUseFailure` | `toolFailed` |
+| `Stop` | `turnCompleted` |
+| `SubagentStart` / `SubagentStop` | `subagentStarted` / `subagentStopped` (`agent_id`) |
+| `ErrorOccurred` | `turnFailed`; com `recoverable` verdadeiro, `toolFailed` |
+| `Notification` | `notification`; `permission_prompt` e `elicitation_dialog` levam a esperando |
+
+O Copilot não tem evento de cancelamento. Payload mínimo (a mesma notificação com `sessionId` em camelCase também é aceita pelo encaminhador):
+
+```json
+{"hook_event_name":"Notification","session_id":"demo-copilot","notification_type":"permission_prompt"}
+```
+
+Entrada gravada em `~/.copilot/hooks/starkbar.json`:
+
+```json
+{ "version": 1, "hooks": { "Notification": [ { "type": "command", "timeoutSec": 5, "env": { "STARKBAR_HOOK": "copilot" },
+  "bash": "[ -x '<HOME>/.copilot/hooks/starkbar-forward-event.sh' ] && '<HOME>/.copilot/hooks/starkbar-forward-event.sh' copilot || echo '{}'" } ] } }
+```
+
 ## Encaminhador de eventos
 
 `Resources/starkbar-forward-event.sh` (versão 2, `# starkbar-forwarder-version: 2`) é copiado para a pasta de hooks de cada agente que o usa:

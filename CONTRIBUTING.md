@@ -92,15 +92,170 @@ Mais contexto em [ARCHITECTURE.md](Documentation/ARCHITECTURE.md#gotchas-de-core
 
 ## Adicionar um agente novo
 
-O catálogo isola cada agente. Para integrar um sexto, siga esta ordem, com teste a cada passo:
+O catálogo isola cada agente. Para integrar um sexto, siga esta ordem, com teste a cada passo. Os trechos abaixo são reais (o do Gemini CLI/EDITH serve de modelo) e foram reduzidos ao mínimo; troque `gemini`, `edith` e `Edith` pelos nomes do seu agente. Antes de começar, rode `swift test --skip CompatibilityTests` para ter uma base verde.
 
-1. **Enums**: um caso em `MascotKind` (personagem) e outro em `AgentSource` (`Agents/`), ligados por `MascotKind.source` e `AgentSource.mascot`.
-2. **Adaptador** (`Agents/Adapters/<Agente>Adapter.swift`, protocolo `AgentAdapter`): `eventKind(from:)` mapeia o nome do evento para `AssistantEventKind`, `installedEvents` lista o que o instalador registra, `installation(in:)` devolve arquivo de configuração, `HookTarget`, posição do encaminhador e pré-visualização, `supportedModes` declara só os modos que funcionam e `refinedKind(_:in:)` ajusta o tipo pelo payload (falha de ferramenta, por exemplo). As entradas de hook ficam num arquivo `Hooks/<Agente>HookEntries.swift` e as frases de interface em `Strings`.
-3. **Catálogo**: uma `AgentDefinition` em `AgentCatalog` (fonte, mascote, produto, rota `/v1/hooks/<id>`, versão testada, `AgentPalette`, símbolo SF e o adaptador) e a entrada em `AgentCatalog.installableSourceSet`, se houver instalador.
-4. **Rig**: um `MascotRig` declarativo em `TouchBar/<Personagem>Rig.swift` (camadas `LayerSpec`, sem herança), a paleta em `MascotPalette` e o registro em `MascotRig.swift`. A forma precisa ser legível a 30 pt (e a 26,5 pt com cinco agentes) e distinta das demais.
-5. **Encaminhador**: acrescente o agente à lista fechada de `Resources/starkbar-forward-event.sh` (metadados permitidos, resposta do stdout) e cubra em `ForwarderScriptTests`. Nunca repasse prompt, comando, resposta nem `tool_input`.
-6. **Testes**: fixtures reais de payload (campos sensíveis descartados), `<Agente>AdapterTests`, instalação e remoção em HOME temporário (`TempHome`; preservar hooks de terceiros, backup, idempotência), `AgentCatalogTests`, `HologramRigsTests`, layout com N agentes (`BarSlotLayout`) e a suíte de preferências (ordem, `enabledMascots` e migração de schema, se mudar).
-7. **Documentação**: `README.md`, `Documentation/REFERENCE.md` (seção do agente com fontes consultadas, eventos e limitações), `ARCHITECTURE.md`, `TOUCHBAR.md` (desenho e paleta), `SECURITY.md` (arquivos editados e filtros), `CHANGELOG.md` e `ROADMAP.md`; `Scripts/dev.sh simulate` e o `UninstallService` (via `AgentCatalog.hookSources`) precisam conhecer o novo agente.
+```mermaid
+flowchart LR
+  E["1. Enums"] --> A["2. Adaptador"]
+  A --> C["3. Catálogo"]
+  C --> R["4. Rig e paleta"]
+  R --> F["5. Encaminhador"]
+  F --> T["6. Testes"]
+  T --> D["7. Documentação"]
+```
+
+### 1. Enums
+
+Um caso em `MascotKind` (personagem) e outro em `AgentSource`, ligados por `MascotKind.source` e `AgentSource.mascot` (os nomes abaixo são ilustrativos):
+
+```swift
+enum MascotKind: String, CaseIterable, Codable, Hashable, Sendable {
+    case vision
+    case karen
+}
+
+enum AgentSource: String, CaseIterable, Codable, Hashable, Sendable {
+    case copilot = "copilot"
+    case aider = "aider"
+}
+```
+
+O `switch` de `displayName` e os de `source`/`mascot` deixam de compilar até você cobrir o caso novo, e é isso que guia o restante.
+
+### 2. Adaptador
+
+`Agents/Adapters/<Agente>Adapter.swift`, protocolo `AgentAdapter`: `eventKind(from:)` mapeia o nome do evento para `AssistantEventKind`, `installedEvents` lista o que o instalador registra, `installation(in:)` devolve arquivo de configuração, `HookTarget`, posição do encaminhador e pré-visualização, `supportedModes` declara só os modos que funcionam e `refinedKind(_:in:)` ajusta o tipo pelo payload. Trecho do `GeminiAdapter`:
+
+```swift
+struct GeminiAdapter: AgentAdapter {
+    let source = AgentSource.gemini
+    let isImplemented = true
+    let installedEvents = HookEntryCatalog.geminiEvents
+    let supportedModes: [IntegrationMode] = [.cliHooks, .manual]
+
+    func eventKind(from eventName: String) -> AssistantEventKind? {
+        switch eventName {
+        case "BeforeAgent":
+            return .promptSubmitted
+        case "BeforeTool":
+            return .toolStarted
+        case "AfterAgent":
+            return .turnCompleted
+        default:
+            return nil
+        }
+    }
+
+    func refinedKind(_ kind: AssistantEventKind, in object: [String: Any]) -> AssistantEventKind {
+        switch kind {
+        case .notification:
+            let type = object["notification_type"] as? String
+            return type == Self.permissionNotificationType ? .permissionRequested : kind
+        default:
+            return kind
+        }
+    }
+}
+```
+
+As entradas de hook ficam em `Hooks/<Agente>HookEntries.swift` (por exemplo `GeminiHookEntries.swift`) e as frases de interface em `Strings`. Eventos que o adaptador devolve como `nil` são rejeitados pelo parser (`unsupportedEvent`).
+
+### 3. Catálogo
+
+Uma `AgentDefinition` em `AgentCatalog` (fonte, mascote, produto, rota `/v1/hooks/<id>`, versão testada, `AgentPalette`, símbolo SF e o adaptador), os casos novos nos `switch` de `definition(for:)` e `adapter(for:)` e, se houver instalador, o agente em `installableSources`:
+
+```swift
+private static let gemini = AgentDefinition(
+    source: .gemini,
+    mascot: .edith,
+    productName: "Gemini CLI",
+    route: routePrefix + AgentSource.gemini.rawValue,
+    testedVersion: GeminiAdapter.testedVersion,
+    palette: .edith,
+    symbolName: "sparkles",
+    adapter: GeminiAdapter()
+)
+```
+
+### 4. Rig e paleta
+
+Um `MascotRig` declarativo em `TouchBar/<Personagem>Rig.swift` (camadas `LayerSpec`, sem herança), a paleta em `AgentPalette` e o registro em `MascotRigs` (`MascotRig.swift`). A forma precisa ser legível a 30 pt (e a 26,5 pt com cinco agentes) e distinta das demais:
+
+```swift
+@MainActor
+struct EdithRig: MascotRig {
+    let mascot = MascotKind.edith
+    let scanRadius: CGFloat = 9.4
+    let ringRadius: CGFloat = 12.4
+    let layers: [LayerSpec]
+
+    init() {
+        let center = HologramMetrics.center
+        layers = [
+            LayerSpec(
+                name: "wide-orbit",
+                path: MascotGeometry.circle(center: center, radius: 10.6),
+                lineWidth: 0.5,
+                tint: .ring,
+                alpha: 0.6,
+                spin: Spin(clock: .still)
+            )
+        ]
+    }
+}
+```
+
+```swift
+enum MascotRigs {
+    static let edith = EdithRig()
+
+    static func rig(for mascot: MascotKind) -> any MascotRig {
+        switch mascot {
+        case .edith:
+            return edith
+        }
+    }
+}
+```
+
+### 5. Encaminhador
+
+Se o agente usa command hook, acrescente-o à lista fechada de `Resources/starkbar-forward-event.sh` (metadados permitidos, resposta do stdout) e cubra em `ForwarderScriptTests`. Nunca repasse prompt, comando, resposta nem `tool_input`:
+
+```text
+case "$SOURCE" in
+  cursor|claude|codex|gemini|copilot)
+    SOURCE_KNOWN=1
+    ;;
+esac
+```
+
+(Esse trecho é o `case` real do script, que também aparece em `Scripts/dev.sh` na lista `SUPPORTED_AGENTS` e em `normalize_agent`; atualize os três.)
+
+### 6. Testes
+
+Fixtures de payload com os campos sensíveis descartados, `<Agente>AdapterTests`, instalação e remoção num HOME temporário (`TempHome`: preservar hooks de terceiros, backup, idempotência), `AgentCatalogTests`, `HologramRigsTests`, layout com N agentes (`BarSlotLayout`) e a suíte de preferências (ordem, `enabledMascots` e migração de schema, se mudar). Exemplo, do `GeminiAdapterTests`:
+
+```swift
+func testEveryDocumentedEventMapsToAKind() throws {
+    let expected: [(String, AssistantEventKind)] = [
+        ("BeforeAgent", .promptSubmitted),
+        ("BeforeTool", .toolStarted),
+        ("AfterAgent", .turnCompleted)
+    ]
+    for (name, kind) in expected {
+        let event = try parse(#"{"hook_event_name":"\#(name)","session_id":"g-1"}"#)
+        XCTAssertEqual(event.kind, kind, name)
+        XCTAssertEqual(event.source, .gemini)
+    }
+}
+```
+
+Rode só o que você mexeu com `swift test --filter GeminiAdapterTests` (troque pelo nome da sua suíte) e, no fim, `swift test --skip CompatibilityTests`.
+
+### 7. Documentação
+
+`README.md` (tabela dos agentes), `Documentation/REFERENCE.md` (seção do agente com fontes consultadas, eventos e limitações), `ARCHITECTURE.md`, `TOUCHBAR.md` (desenho e paleta), `SECURITY.md` (arquivos editados e filtros), `CHANGELOG.md` e `ROADMAP.md`. `Scripts/dev.sh simulate` e o `UninstallService` (via `AgentCatalog.hookSources`) precisam conhecer o novo agente.
 
 Declare a versão testada e diga na descrição do PR se o agente real foi exercitado ou só fixtures.
 
