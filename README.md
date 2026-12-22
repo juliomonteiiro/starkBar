@@ -6,7 +6,7 @@ Só forma e movimento, sem texto: de relance você vê se cada agente está pens
 [![macOS 13+](https://img.shields.io/badge/macOS-13%2B-blue)](#em-60-segundos)
 [![Swift 6](https://img.shields.io/badge/Swift-6-orange)](#desenvolvimento)
 [![Licença PolyForm NC 1.0.0](https://img.shields.io/badge/licen%C3%A7a-PolyForm%20NC%201.0.0-lightgrey)](#licença)
-[![Testes](https://img.shields.io/badge/testes-1093%20automatizados-informational)](CONTRIBUTING.md#compilar-e-testar)
+[![Testes](https://img.shields.io/badge/testes-1314%20automatizados-informational)](CONTRIBUTING.md#compilar-e-testar)
 
 > **Aviso.** Projeto independente, sem afiliação, patrocínio ou aprovação da Marvel, da Anthropic, da Cursor (Anysphere), da OpenAI, do Google, do GitHub ou da Microsoft. JARVIS, ULTRON, FRIDAY, EDITH e Vision são personagens da Marvel; os agentes são produtos dos respectivos donos. Versão **0.3.0**, experimental, só macOS (não há versão para Linux nem Windows).
 
@@ -23,6 +23,7 @@ Só forma e movimento, sem texto: de relance você vê se cada agente está pens
 - [Os cinco agentes](#os-cinco-agentes)
 - [Como funciona](#como-funciona)
 - [Como a barra se parece](#como-a-barra-se-parece)
+- [Estatísticas do sistema](#estatísticas-do-sistema)
 - [Escolha como integrar](#escolha-como-integrar)
 - [Exemplos](#exemplos): [simular](#1-simular-um-evento), [curl](#2-enviar-eventos-com-curl), [preferências](#3-exportar-e-importar-preferências), [toque](#4-ação-de-toque-por-agente), [prioridade](#5-prioridade-da-barra)
 - [Mac sem Touch Bar](#mac-sem-touch-bar)
@@ -81,7 +82,7 @@ sequenceDiagram
 
 ## Como a barra se parece
 
-A Touch Bar mostra só os hologramas (a legenda abaixo não aparece na barra). Com os cinco ativos, cada um ocupa um slot de 26,5 pt:
+A Touch Bar mostra os hologramas, sem texto (a legenda abaixo não aparece na barra); as [estatísticas do sistema](#estatísticas-do-sistema) são um item à parte, ao lado deles. Com os cinco ativos, cada um ocupa um slot de 26,5 pt:
 
 ```text
 ┌─ Touch Bar ─────────────────────────────────────────────┬─ Control Strip ─┐
@@ -104,6 +105,71 @@ A Touch Bar mostra só os hologramas (a legenda abaixo não aparece na barra). C
 | Nenhum holograma; a Touch Bar normal | **Inativo** |
 
 Com *Reduzir Movimento* ligado no macOS, os efeitos viram fades e as cores continuam dizendo o estado. Detalhes em [TOUCHBAR.md](Documentation/TOUCHBAR.md).
+
+## Estatísticas do sistema
+
+Ao lado dos hologramas, a Touch Bar ganha um segundo item (`com.starkbar.app.stats`, até 800 pt) com leituras reais do seu Mac, na ordem que você escolher. Aqui o texto aparece (porcentagens e valores); os hologramas continuam só com forma e movimento.
+
+| Métrica | O que mostra | Fonte | Padrão |
+| --- | --- | --- | --- |
+| CPU | uso total (suavizado em 3 amostras) | `host_processor_info` | ligada |
+| RAM | memória em uso | `host_statistics64` | ligada |
+| GPU | uso do acelerador (suavizado em 3 amostras) | IORegistry (`IOAccelerator`) | ligada |
+| Armazenamento | volume de inicialização usado | atributos do volume | ligada |
+| Temperatura | CPU, ou GPU se a CPU não responder | SMC (`AppleSMC`), só em Macs Intel | ligada |
+| Rede | download e upload por segundo | `getifaddrs` | desligada |
+| Bateria | carga e se está carregando | IOKit (`IOPowerSources`) | desligada |
+| Ventoinha | RPM da mais rápida | SMC (`AppleSMC`), só em Macs Intel | desligada |
+
+```text
+Anéis (padrão)
+┌ item de estatísticas ─────────────────────────────────────────────┐
+│ (CPU 9%)  (RAM 61%)  (GPU 2%)  (DISCO 31%)  TEMP 74°C            │
+└───────────────────────────────────────────────────────────────────┘
+Barras segmentadas
+┌ item de estatísticas ─────────────────────────────────────────────┐
+│ CPU ▮▯▯▯▯▯▯▯▯▯ 9%   RAM ▮▮▮▮▮▮▯▯▯▯ 61%   GPU ▮▯▯▯▯▯▯▯▯▯ 2%  ...  │
+└───────────────────────────────────────────────────────────────────┘
+```
+
+- **Estilo:** **anéis luminosos** (porcentagem no centro) ou **barras segmentadas**. A leitura fica âmbar a partir do limite de *atenção* e vermelha a partir do *crítico*; os limites de CPU, RAM, GPU, armazenamento e temperatura são ajustáveis.
+- **Onde aparece:** na Touch Bar (item próprio ao lado dos agentes), numa faixa de 260 pt abaixo dos hologramas no HUD flutuante e num submenu **Estatísticas** do menu da barra de menus (atualizado enquanto o menu está aberto). Preferências > **Estatísticas** tem prévia ao vivo, ordem, estilo, intervalo, unidade (°C ou °F), rótulos, modo compacto e limites.
+- **Cabe sempre:** se faltar largura, o modo compacto tira os rótulos, depois reduz os medidores e só por último esconde as métricas do fim da lista. Sem nenhuma métrica com leitura, o item some sem deixar espaço.
+- **Nada é inventado:** uma métrica sem sensor é omitida, nunca mostrada com valor falso, e o **Diagnóstico** explica o motivo. Em Macs com Apple Silicon, **temperatura e ventoinha ficam indisponíveis** (os sensores HID privados ainda não foram implementados; veja o [ROADMAP](Documentation/ROADMAP.md)).
+- **Custo baixo:** a coleta só roda com as estatísticas ligadas, ao menos uma métrica ligada e ao menos uma superfície visível; o intervalo padrão é 2 s (1, 2 ou 5 s) e a leitura acontece fora da thread principal. Tudo local: sem rede, sem permissões extras e sem enviar nada ([SECURITY.md](SECURITY.md)).
+
+Exemplo de configuração (bloco `stats` das preferências, mesmo formato do **Exportar…** e do **Importar…**): barras, atualização a cada 5 s, temperatura em °F, sem rótulos e rede ligada. Métricas que você não listar entram no fim com o estado padrão (aqui: GPU e armazenamento ligados; bateria e ventoinha desligadas).
+
+```json
+{
+  "schemaVersion": 6,
+  "exportedBy": "Stark Bar",
+  "exportedAt": "2026-12-21T10:00:00Z",
+  "preferences": {
+    "schemaVersion": 6,
+    "stats": {
+      "isEnabled": true,
+      "metrics": [
+        { "metric": "cpu", "isOn": true },
+        { "metric": "temperature", "isOn": true },
+        { "metric": "memory", "isOn": true },
+        { "metric": "network", "isOn": true }
+      ],
+      "style": "barras",
+      "refreshSeconds": 5,
+      "temperatureUnit": "fahrenheit",
+      "showsLabels": false,
+      "compactAutomatically": true,
+      "thresholds": {
+        "cpu": { "attention": 60, "critical": 85 },
+        "temperature": { "attention": 70, "critical": 90 }
+      }
+    }
+  }
+}
+```
+
+Os campos e faixas estão em [REFERENCE.md](Documentation/REFERENCE.md#estatísticas-do-sistema); o fluxo interno, em [ARCHITECTURE.md](Documentation/ARCHITECTURE.md#estatísticas-do-sistema).
 
 ## Escolha como integrar
 
@@ -204,15 +270,15 @@ Atenção: `200` não garante que a barra mudou. Um `hook_event_name` fora da li
 
 ### 3. Exportar e importar preferências
 
-Preferências > Avançado > **Exportar…** grava um JSON legível (schema 5, sem caminhos nem dados pessoais); **Importar…** valida, limita os valores e pede confirmação (inclusive se a porta mudar). Um arquivo mínimo, aceito pelo importador, que limita a barra a 3 agentes, fixa o JARVIS, configura o toque e usa o HUD:
+Preferências > Avançado > **Exportar…** grava um JSON legível (schema 6, sem caminhos nem dados pessoais); **Importar…** valida, limita os valores e pede confirmação (inclusive se a porta mudar). Um arquivo mínimo, aceito pelo importador, que limita a barra a 3 agentes, fixa o JARVIS, configura o toque e usa o HUD:
 
 ```json
 {
-  "schemaVersion": 5,
+  "schemaVersion": 6,
   "exportedBy": "Stark Bar",
   "exportedAt": "2026-12-21T10:00:00Z",
   "preferences": {
-    "schemaVersion": 5,
+    "schemaVersion": 6,
     "bar": { "mode": "limitar", "limit": 3, "criterion": "urgencia", "pinned": ["jarvis"] },
     "agents": {
       "ultron": { "tapAction": "openURL", "tapURL": "https://cursor.com" },
@@ -318,6 +384,7 @@ Backups dos arquivos de hooks (permissão 0600, os 10 mais recentes por arquivo)
 
 - Tudo roda no seu Mac: o servidor escuta **só em `127.0.0.1`**; não há conta, telemetria nem rede externa.
 - O app recebe **só metadados** (evento, sessão, nome da ferramenta, tipo de falha e a pasta da sessão, só o caminho). O encaminhador usa lista fechada de campos e **nunca envia prompt, resposta, comando nem `tool_input`/`tool_response`**.
+- As estatísticas do sistema leem sensores locais (APIs do macOS, IOKit e SMC), sem rede, sem permissão extra e sem enviar nada.
 - Hooks só com a sua confirmação e backup; hooks e `notify` de terceiros nunca são sobrescritos. Atalhos e endereços de toque não passam por shell.
 
 Modelo de ameaça e como reportar uma vulnerabilidade (em privado): [SECURITY.md](SECURITY.md).

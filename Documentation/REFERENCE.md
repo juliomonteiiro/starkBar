@@ -41,12 +41,13 @@ Na primeira abertura (preferência `hasCompletedOnboarding` falsa; quem já tinh
 
 ## Preferências
 
-Menu da barra de menus › **Preferências…** (⌘,). As mudanças valem na hora e ficam no domínio `com.starkbar.app.preferences` do `UserDefaults` (schema 5). Barra lateral com seis painéis, no padrão das Configurações do Sistema:
+Menu da barra de menus › **Preferências…** (⌘,). As mudanças valem na hora e ficam no domínio `com.starkbar.app.preferences` do `UserDefaults` (schema 6). Barra lateral com sete painéis, no padrão das Configurações do Sistema:
 
 - **Assistentes**: liga e desliga cada um dos cinco agentes, nome exibido, cor de destaque, avisos (estalo de falha, urgência na espera, satélites) e **modo de integração**, com prévia ao vivo.
 - **Aparência**: brilho, tamanho e ordem dos hologramas, com prévia ao vivo.
 - **Comportamento**: feedback de conclusão e erro, limiares de espera, movimento, **barra e prioridade** (modo, limite, critério, fixados, ociosos), **efeitos** (intensidade), **onde mostrar** (superfície, posição e tamanho do HUD) e a seção **Touch Bar** (recuperação automática e seu intervalo, mostrar assistentes ociosos).
 - **Toque**: por agente, a ação ao tocar (e o app, o endereço ou o atalho que ela usa) e "abrir se fechado".
+- **Estatísticas**: chave geral, métricas (liga, desliga e ordem), estilo, intervalo, unidade de temperatura, rótulos, modo compacto e limites de alerta, com prévia ao vivo ([detalhes](#estatísticas-do-sistema)).
 - **Hooks**: estado por agente, instalar, remover e pré-visualizar, com confirmação.
 - **Avançado**: porta, sessões, abrir no login, nível de log, exportar e importar configurações, restaurar.
 
@@ -78,7 +79,7 @@ Cada painel (menos Hooks) tem **Restaurar esta seção…**.
 
 Por agente (`AgentPreferences`): nome (até 24 caracteres), cor de destaque (`#RRGGBB`), avisos (todos ligados), modo de integração (`cliHooks`), ação ao tocar (nenhuma), app a focar (Terminal para JARVIS, FRIDAY, EDITH e Vision; Cursor, `com.todesktop.230313mzl4w4u92`, para o ULTRON), endereço, atalho, silenciado e pausado (desligados).
 
-O `schemaVersion` atual é 5. A leitura é tolerante: valor desconhecido volta ao padrão, e quem veio de um schema menor ganha os agentes novos ligados e no fim da ordem; o toque de antes (uma ação global) é copiado para cada agente.
+O `schemaVersion` atual é 6. A leitura é tolerante: valor desconhecido volta ao padrão, e quem veio de um schema menor ganha os agentes novos ligados e no fim da ordem; o toque de antes (uma ação global) é copiado para cada agente, e o bloco `stats` (novo no schema 6) nasce com os padrões da seção [Estatísticas do sistema](#estatísticas-do-sistema).
 
 Mudar a porta pede confirmação, reinicia o servidor e exige reinstalar os hooks, que apontam para a porta antiga (no Codex, a mudança de hash também pede nova confiança em `/hooks`). **Abrir ao iniciar sessão** usa `SMAppService.mainApp` (macOS 13+); nenhum LaunchAgent manual é criado. O item **Mostrar na Touch Bar** (⌘T) reapresenta a barra global na hora, caso o sistema a feche (por exemplo ao tocar no X).
 
@@ -109,6 +110,79 @@ Cada agente tem a própria ação (`TapAction`), executada por `AgentTapActionRu
 | Pausar ou retomar | `togglePause` | enquanto pausado, os eventos do agente são ignorados |
 | Abrir um endereço | `openURL` | só `http` ou `https` |
 | Rodar um atalho | `runShortcut` | `/usr/bin/shortcuts run <nome>` com o nome como argumento (sem shell, sem interpolação); 1 a 80 caracteres, sem quebra de linha nem hífen inicial |
+
+## Estatísticas do sistema
+
+Bloco `stats` de `StarkBarPreferences` (schema 6), também presente no arquivo de **Exportar…** e **Importar…**. Valor ausente, de tipo errado ou desconhecido volta ao padrão; métrica desconhecida na lista é descartada e as que faltam entram no fim, com o estado padrão.
+
+| Campo (JSON) | Padrão | Valores e faixa |
+| --- | --- | --- |
+| `isEnabled` | `true` | liga ou desliga tudo (sem coleta quando `false`) |
+| `metrics` | cinco ligadas, nesta ordem: `cpu`, `memory`, `gpu`, `storage`, `temperature`; depois `network`, `battery` e `fan` desligadas | lista de `{ "metric": <id>, "isOn": <bool> }`; a ordem da lista é a ordem na barra; sem repetidos |
+| `style` | `aneis` | `aneis` (anéis luminosos) ou `barras` (barras segmentadas) |
+| `refreshSeconds` | `2` | `1`, `2` ou `5` (outro número vai para o mais próximo) |
+| `temperatureUnit` | `celsius` | `celsius` ou `fahrenheit`; só muda a exibição |
+| `showsLabels` | `true` | nome curto ao lado de cada leitura |
+| `compactAutomatically` | `true` | encolhe a tira quando não cabe (veja abaixo) |
+| `thresholds` | padrões da tabela de limites | por métrica, `{ "attention": n, "critical": n }` |
+
+Limites de alerta (`thresholds`): a leitura fica âmbar a partir de `attention` e vermelha a partir de `critical`. Os valores são corrigidos ao ler: finitos, invertidos trocam de lugar e `critical` fica pelo menos 1 acima de `attention`. Só as cinco primeiras métricas têm limites; rede, bateria e ventoinha não têm.
+
+| Métrica (`metric`) | Atenção | Crítico | Faixa permitida | Unidade dos limites |
+| --- | --- | --- | --- | --- |
+| `cpu` | 70 | 90 | 1 a 100 | % |
+| `memory` | 75 | 90 | 1 a 100 | % |
+| `gpu` | 70 | 90 | 1 a 100 | % |
+| `storage` | 85 | 95 | 1 a 100 | % |
+| `temperature` | 75 | 90 | 30 a 120 | °C (sempre, mesmo exibindo °F) |
+| `network`, `battery`, `fan` | sem limites | | | |
+
+### Métricas e fontes
+
+| Métrica | Leitura | Fonte | Observações |
+| --- | --- | --- | --- |
+| `cpu` | % de uso de todos os núcleos | `host_processor_info` (diferença entre duas leituras) | suavizada em 3 amostras |
+| `memory` | % em uso | `host_statistics64` | |
+| `gpu` | % de uso do acelerador | IORegistry, `IOAccelerator` > `PerformanceStatistics` (`Device Utilization %` e variantes) | suavizada em 3 amostras |
+| `storage` | % usado do volume de inicialização | atributos do volume (`URLResourceKey`) | |
+| `temperature` | CPU em °C (ou GPU, se a CPU não responder) | SMC (`AppleSMC`): `TC0P`, `TC0D`, `TC0E`, `TC0F`, `TCXC`, `TC1C`; GPU `TG0P`, `TG0D`, `TGDD` | só Mac Intel; aceita 0 a 130 °C |
+| `network` | download e upload por segundo | `getifaddrs` (contadores de bytes, diferença entre duas leituras) | soma as interfaces ativas, sem loopback nem virtuais (`utun`, `bridge`, `awdl` e afins); exibe KB/s, MB/s ou GB/s |
+| `battery` | % de carga e se está carregando | IOKit (`IOPowerSources`) | ausente em Mac sem bateria |
+| `fan` | RPM da ventoinha mais rápida | SMC: `FNum`, `F<n>Ac`, `F<n>Mx` | só Mac Intel; até 4 ventoinhas; aceita 0 a 20 000 RPM |
+
+### Motivos de indisponibilidade
+
+Uma métrica sem leitura é omitida da barra, do HUD e do menu; o Diagnóstico mostra o motivo (`MetricUnavailableReason`):
+
+| Motivo | Texto no app | Quando |
+| --- | --- | --- |
+| `sensorMissing` | Este Mac não tem esse sensor ou ele não respondeu. | leitura falhou, valor não finito ou fora do plausível |
+| `notSupportedOnThisMac` | Esta leitura não é compatível com este Mac. | temperatura e ventoinha em Apple Silicon (sensores HID privados ainda não implementados) |
+| `permissionDenied` | O macOS não permitiu ler este sensor. | reservado; hoje nenhum amostrador o usa |
+| `notYetSampled` | Ainda não houve leitura. | CPU e rede na primeira coleta (precisam de duas leituras); some em até 0,5 s |
+| `disabled` | Métrica desligada nas Preferências. | métrica desligada ou estatísticas desligadas (não aparece como problema) |
+
+### Superfícies e coleta
+
+Ids de superfície (`StatsSurfaceID`), usados pela coleta e pelo Diagnóstico:
+
+| Id | Superfície | Visível quando |
+| --- | --- | --- |
+| `touchBar` | item `com.starkbar.app.stats` da Touch Bar (até 800 pt) | a barra global está disponível e apresentada |
+| `hud` | faixa de 260 pt abaixo dos hologramas | o HUD está presente e não foi ocultado |
+| `menuBar` | submenu **Estatísticas** | o menu da barra está aberto |
+| `preferencesPreview` | prévia do painel Estatísticas | o painel está na tela (não conta em "Superfícies visíveis" do Diagnóstico) |
+
+A coleta só roda com `isEnabled`, pelo menos uma métrica ligada e pelo menos uma superfície visível; senão fica pausada e nada é agendado. Cada coleta roda fora da thread principal (`Task.detached`, prioridade `utility`).
+
+Modo compacto (`compactAutomatically`): quando a tira não cabe em 800 pt (Touch Bar) ou 260 pt (HUD), remove os rótulos, depois reduz o medidor (anéis de 28 a 20 pt, barras de 56 a 24 pt) e o espaço e, só por último, esconde as métricas do fim da lista. Com ele desligado, a tira mantém o tamanho cheio e pode ser cortada.
+
+### Schema 6 e migração
+
+- `StarkBarPreferences.currentSchemaVersion` é 6 (`statsIntroducedInSchemaVersion`); `PreferencesSection.stats` restaura só o bloco `stats` (**Restaurar esta seção…** do painel).
+- Preferências de schemas 1 a 5 e o arquivo exportado antigo carregam normalmente: o bloco `stats` não existe nelas e vira o padrão (estatísticas ligadas, com CPU, RAM, GPU, armazenamento e temperatura). A próxima gravação já sai no schema 6.
+- Um `stats` ilegível não invalida o resto das preferências: só ele volta ao padrão.
+- Um arquivo com `schemaVersion` maior que 6 é recusado ao importar.
 
 ## Hooks
 

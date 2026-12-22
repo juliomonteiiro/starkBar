@@ -14,7 +14,7 @@ A Touch Bar não aparece como `NSScreen`. A altura útil é 30 pt.
 
 ## Layout
 
-A Touch Bar mostra apenas hologramas circulares, compactos no canto esquerdo. Não há texto de estado, origem ou ferramenta. O mesmo desenho aparece no HUD flutuante e na barra de menus (que usa pontos coloridos) quando a Touch Bar não é a superfície ativa.
+A Touch Bar mostra hologramas circulares, compactos no canto esquerdo. Não há texto de estado, origem ou ferramenta. As [estatísticas do sistema](#estatísticas-do-sistema) são um segundo item, à parte, com porcentagens e valores. O mesmo desenho aparece no HUD flutuante e na barra de menus (que usa pontos coloridos) quando a Touch Bar não é a superfície ativa.
 
 | Agente | Personagem | Cor ativa / espera | Desenho |
 | --- | --- | --- | --- |
@@ -145,6 +145,30 @@ Fora da Touch Bar, a mesma `TouchBarStatusView` (hologramas, efeitos, seleção 
 - **Barra de menus** (`MenuBarPresenter`): item de status com um ponto por agente e a contagem de ativos; o menu lista cada agente, o estado e as ações (ação configurada, silenciar, pausar, Preferências do agente, Diagnóstico). Fica visível mesmo sem agente ativo.
 - **Automático** usa a Touch Bar se houver hardware, `TouchBarServer` e a integração global; senão, o HUD. Pedir `touchBar` sem ela utilizável também cai no HUD. O Diagnóstico mostra a superfície pedida, a ativa e o motivo.
 
+## Estatísticas do sistema
+
+Um segundo item da Touch Bar (`com.starkbar.app.stats`), ao lado do item dos agentes, mostra leituras reais do Mac (CPU, RAM, GPU, armazenamento, temperatura e, se você ligar, rede, bateria e ventoinha). Preferências > **Estatísticas** controla tudo; os campos e as fontes estão em [REFERENCE.md](REFERENCE.md#estatísticas-do-sistema).
+
+| Elemento | Como aparece |
+| --- | --- |
+| Anéis (padrão) | anel luminoso por métrica, com a porcentagem no centro e o rótulo ao lado (`CPU`, `RAM`, `GPU`, `DISCO`, `TEMP`, `BAT`, `FAN`, `REDE`) |
+| Barras | barra horizontal de 10 segmentos que acendem conforme o uso, com a leitura ao lado |
+| Rede, ventoinha e temperatura | texto: `↓ 1,2 MB/s  ↑ 80 KB/s`, `5265 RPM`, `74°C` ou `165°F` |
+| Cor | calmo na cor da marca; âmbar a partir do limite de atenção; vermelho a partir do crítico (padrões: CPU e GPU 70% e 90%, RAM 75% e 90%, armazenamento 85% e 95%, temperatura 75 °C e 90 °C) |
+| Bateria | porcentagem; `⚡` quando carregando |
+
+Largura e compactação: o item pode ter até **800 pt**, ao lado dos até cinco hologramas (cerca de 150 pt). Se a tira não couber, o modo compacto automático age nesta ordem: tira os rótulos, reduz os medidores e o espaço entre eles (seis passos) e, só por último, esconde as métricas do fim da lista. Sem nenhuma métrica com leitura (por exemplo, tudo desligado ou sem sensor), o item sai da barra e não deixa espaço.
+
+Onde mais aparece:
+
+- **HUD flutuante:** uma faixa de até 260 pt abaixo dos hologramas, no mesmo painel (com a faixa, o painel cresce em altura).
+- **Barra de menus:** submenu **Estatísticas** no menu do ícone, uma linha por métrica com leitura; atualiza enquanto o menu está aberto.
+- **Prévia:** Preferências > Estatísticas mostra a mesma tira com leituras reais.
+
+Reduzir Movimento: sem animação de valor nem brilho em laço; a leitura e a cor trocam direto.
+
+Nada é inventado: métrica sem sensor some da tira (e o Diagnóstico explica por quê). Em Apple Silicon, temperatura e ventoinha ficam indisponíveis. Com estatísticas desligadas, sem métrica ligada ou sem superfície visível, nenhuma coleta roda.
+
 ## Checklist para a Touch Bar física
 
 Nada disto foi verificado por teste automático; o ambiente de referência só tem o Claude Code instalado, então use `Scripts/dev.sh simulate` para os outros agentes. Rode `swift test --skip CompatibilityTests`, `pkill -x StarkBar` e `Scripts/dev.sh run`, e anote o resultado de cada item. Marque a caixa (`- [x]`) só depois de conferir no hardware; descreva no PR o que não foi possível validar.
@@ -162,3 +186,10 @@ Nada disto foi verificado por teste automático; o ambiente de referência só t
 - [ ] **11. Barra de menus.** Com a superfície em **Barra de menus**: pontos por agente e contagem corretos, menu com estado e ações, e "silenciado", "pausado" ou "desativado" aparecendo.
 - [ ] **12. Reapresentação e o resto.** Troca de app (a barra volta), ociosos esmaecidos (em repouso, sem animação contínua), Esc no Claude Code gerando `Interrupt` e o app aberto com Reduzir Movimento mudando na hora.
 - [ ] **13. Guia de início em tela pequena.** Abra **Guia de início…** com cinco agentes em uma tela de altura baixa (ou resolução reduzida): a janela deve caber na área visível, com rolagem no conteúdo e o botão **Concluir** alcançável.
+- [ ] **14. Estatísticas: largura ao lado dos cinco agentes.** Ligue os cinco agentes e as cinco métricas padrão (anéis, com rótulos). Confira que o item de estatísticas e o dos hologramas cabem sem tocar o Control Strip, que o item de estatísticas não passa de 800 pt e que o modo compacto age na ordem esperada (rótulos, medidores, métricas do fim) ao ligar rede, bateria e ventoinha.
+- [ ] **15. Estatísticas: anéis e barras.** Alterne **Anéis luminosos** e **Barras segmentadas** em Preferências > Estatísticas: legibilidade de porcentagens e rótulos na Touch Bar real, brilho sobre o preto e ausência de corte nas bordas.
+- [ ] **16. Estatísticas: limiares de cor.** Gere carga (por exemplo, `yes > /dev/null` em vários terminais) e confira a CPU ficando âmbar a partir de 70% e vermelha a partir de 90%; ajuste os limites nas Preferências (por exemplo, 20% e 40%) e confirme a mudança na hora. Repita com a temperatura (°C e °F) em um Mac Intel.
+- [ ] **17. Estatísticas: HUD e menu.** Com a superfície em HUD flutuante: a faixa de 260 pt aparece abaixo dos hologramas, compacta em vez de cortar e acompanha tamanho e posição. No menu do ícone: submenu **Estatísticas** com as linhas certas e os valores mudando com o menu aberto.
+- [ ] **18. Estatísticas: item some sem deixar espaço.** Desligue as estatísticas (ou todas as métricas) com a Touch Bar visível: o item deve sair e o dos agentes ficar onde estava, sem buraco; ao religar, volta sem piscar nem reorganizar o Control Strip. Com um Mac Apple Silicon, desligue as métricas com sensor e confira o mesmo.
+- [ ] **19. Estatísticas: timers com o menu aberto.** Abra o menu do ícone (modo de rastreamento de eventos) e o submenu **Estatísticas** e fique alguns segundos: os valores precisam continuar atualizando e o Diagnóstico deve mostrar a coleta "Em execução" com a superfície **Barra de menus**. Repita com um alerta modal aberto e com a Touch Bar em segundo plano (a coleta deve continuar enquanto o item estiver visível).
+- [ ] **20. Estatísticas: pausa sem superfície.** Com HUD e Touch Bar ocultos, menu fechado e Preferências sem o painel Estatísticas, o Diagnóstico deve mostrar a coleta "Pausada (nenhuma superfície visível)" e o consumo de CPU do StarkBar no Monitor de Atividade, perto de zero.

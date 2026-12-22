@@ -22,10 +22,11 @@ Sources/StarkBar/main.swift
 Sources/StarkBarCore/
   App/                 ciclo de vida, coordenação, janela de preferências (`App/Preferences/`, `App/UI/`) e painel de diagnóstico (`App/Diagnostics/`)
   Agents/              `AgentCatalog` (um `AgentDefinition` por agente), `AgentAdapter`, `IntegrationMode`, `AgentModeInstaller` e `Adapters/` (Claude Code, Cursor, Codex, Gemini, Copilot, simulador e o instalador do `notify` do Codex)
-  Core/                configuração, preferências persistentes e logs
+  Core/                configuração, preferências persistentes (inclui `StatsPreferences`) e logs
+  Stats/               núcleo portável das estatísticas: `SystemMetric`, `MetricReading`, `MetricsSnapshot`, `MetricsHistory`, `ThresholdPolicy`, formatação (só Foundation)
   Diagnostics/         ambiente, disponibilidade da Touch Bar (`TouchBarAvailability`, `PresentationMode`) e relatório de compatibilidade
-  TouchBar/            hologramas por agente (`JarvisRig`, `UltronRig`, `FridayRig`, `EdithRig`, `VisionRig`), faixas por agente, `BarSlotLayout`, efeitos multiagente, NSTouchBar público e fallback
-  Integration/         ponte isolada de APIs privadas e abertura no login (SMAppService)
+  TouchBar/            hologramas por agente (`JarvisRig`, `UltronRig`, `FridayRig`, `EdithRig`, `VisionRig`), faixas por agente, `BarSlotLayout`, efeitos multiagente, NSTouchBar público e fallback; `Stats/` com os medidores (anéis e barras) e o item de estatísticas
+  Integration/         ponte isolada de APIs privadas e abertura no login (SMAppService); `Metrics/` com os amostradores macOS e o hub `SystemMetricsSampler`
   Server/              HTTP em 127.0.0.1
   Session/             sessões e prioridade de exibição
   State/               máquina de estados
@@ -213,7 +214,7 @@ A apresentação global usa `presentSystemModalTouchBar:placement:systemTrayItem
 `StarkBarPreferences` (`Core/`) é um `Codable` com os valores padrão iguais ao comportamento original. Os campos antigos continuam planos (tempos, limiares de espera, porta, movimento reduzido, `enabledMascots`) e os novos ficam em grupos aninhados `Codable, Equatable, Sendable`, cada um com `Defaults`, `Limits` e `sanitized()` próprios:
 
 ```text
-StarkBarPreferences            schemaVersion (atual 5; JSON antigo ou sem versão = 1) + campos planos; hasCompletedOnboarding (false numa instalação nova)
+StarkBarPreferences            schemaVersion (atual 6; JSON antigo ou sem versão = 1) + campos planos; hasCompletedOnboarding (false numa instalação nova)
   appearance: AppearancePreferences   glowIntensity 0.5...1.5 (1.0), hologramScale 0.8...1.0 (1.0), agentOrder
   agents: [MascotKind: AgentPreferences]   displayName? (até 24 caracteres, sem controles), accentColor? (AccentColor, "#RRGGBB"),
                                      glitchOnFailure, urgencyEscalation, subagentSatellites (todos true),
@@ -224,11 +225,14 @@ StarkBarPreferences            schemaVersion (atual 5; JSON antigo ou sem versã
   bar: BarPreferences                mode (todos | limitar), limit 1...8 (4), criterion (urgencia | ordemFixa | recente), pinned, idleStyle (esmaecidos | ocultos),
                                      effectsIntensityPercent 0...100 (100)
   presentation: PresentationPreferences   surface (automatico | touchBar | hudFlutuante | barraDeMenus), hudPosition (bottomCenter), hudSize (small | medium | large)
+  stats: StatsPreferences            isEnabled (true), metrics [MetricSelection] (ordem e liga/desliga; CPU, RAM, GPU, armazenamento e temperatura ligadas), style (aneis | barras),
+                                     refreshSeconds 1 | 2 | 5 (2), temperatureUnit (celsius | fahrenheit), showsLabels (true), compactAutomatically (true),
+                                     thresholds [SystemMetric: MetricThresholds] (atenção e crítico; padrões em `MetricThresholds.defaults(for:)`)
 ```
 
 - Decodificação tolerante: `decodeIfPresent` em tudo, agente ou ação desconhecidos são ignorados (ação vira `none`), cor inválida vira `nil`. `sanitized()` fixa `schemaVersion` no atual, limita todos os campos (não finito vira o padrão nos novos), valida o bundle id (`PreferencesValidation.isValidBundleIdentifier`: ASCII `A-Z a-z 0-9 - .`, dois rótulos ou mais, até 155 bytes; senão volta ao padrão) e limpa o nome (remove controles, separadores e caracteres de formatação, inclusive bidirecionais, apara e limita).
 - `agentOrder` é sempre uma permutação de `MascotKind.allCases`: duplicados caem, ausentes entram no fim, desconhecidos são ignorados; um `didSet` mantém a regra mesmo em atribuição direta. `agents` sempre tem uma entrada por agente (`subscript(agent:)`, `displayName(for:)`, `orderedMascots`).
-- Reset por seção: `reset(_:includingServerPort:)` com `PreferencesSection` (`assistants`: agentes habilitados e as configurações de assistente de cada agente, incluindo o modo de integração; `appearance`: `appearance`; `behavior`: feedback, limiares de espera, movimento reduzido, `bar` e `presentation`; `touch`: `tap`, `touchBar` e a ação de cada agente; `advanced`: inatividade e trabalho parado). A porta só volta ao padrão em `.advanced` com `includingServerPort: true`. `resetAll()` mantém a porta, como o "Restaurar padrões" sempre fez.
+- Reset por seção: `reset(_:includingServerPort:)` com `PreferencesSection` (`assistants`: agentes habilitados e as configurações de assistente de cada agente, incluindo o modo de integração; `appearance`: `appearance`; `behavior`: feedback, limiares de espera, movimento reduzido, `bar` e `presentation`; `touch`: `tap`, `touchBar` e a ação de cada agente; `stats`: `stats` inteiro; `advanced`: inatividade e trabalho parado). A porta só volta ao padrão em `.advanced` com `includingServerPort: true`. `resetAll()` mantém a porta, como o "Restaurar padrões" sempre fez.
 - Exportar e importar: `PreferencesArchive.encode(_:)` gera JSON legível (chaves ordenadas, `schemaVersion`, `exportedBy: "Stark Bar"`, `exportedAt` ISO 8601, `preferences`), sem caminhos nem dados do usuário. `decode(_:)` rejeita arquivo acima de 256 KB, origem diferente, versão ausente ou futura (`futureSchema`, mensagem pedindo atualização) e formato inválido (`PreferencesArchiveError`, textos em `Strings.Archive`), e sempre devolve `sanitized()`. A importação traz também a porta; quem importar na interface deve confirmar antes de aplicar uma porta diferente.
 
 `PreferencesStore` grava o JSON no `UserDefaults` (suíte `com.starkbar.app.preferences`, chaves ordenadas), valida e limita os valores ao carregar e ao salvar, lê o formato antigo sem perder nada (a próxima gravação já sai no schema atual) e cai nos padrões se o dado estiver ausente ou corrompido. Os testes sempre injetam uma suíte descartável (`TestDefaults`).
@@ -237,13 +241,13 @@ O `AppDelegate` carrega as preferências e as injeta no `AssistantCoordinator`, 
 
 `MotionPolicy` (`TouchBar/`) combina "reduzir movimento forçado" com o ajuste de acessibilidade do sistema; por baixo está `SystemMotionPreference`, atrás do protocolo `MotionPreferenceProviding`, que `HologramEnvironment` injeta nas views (testes usam um falso). `TouchBarController` observa `NSWorkspace.accessibilityDisplayOptionsDidChangeNotification` (o centro de notificações é injetável) e chama `refreshMotion`; o valor é lido uma vez por `apply` e repassado às views (detalhes em `TOUCHBAR.md`). As views de status criadas por `makeItemForIdentifier` ficam numa `NSHashTable` fraca, então não vazam a cada criação de item.
 
-Migrações: o schema 4 liga os três agentes novos (FRIDAY, EDITH e Vision) e os põe no fim da ordem; o schema 5 traz `bar`, `presentation` e os campos por agente (modo de integração, ação ao tocar, mudo, pausa), e aplica o `tap` antigo (ação e app de foco) a todos os agentes. Migração do guia de início (schema 3): `hasCompletedOnboarding` é `false` por padrão, mas `PreferencesStore.load` o marca `true` quando as preferências gravadas são de um formato anterior ao 3, porque quem já tinha configurações usa o app e não deve ver o guia de novo. `resetAll` e a importação de configurações (`keepingOnboarding(of:)`) preservam o valor atual; ele vai no arquivo exportado, mas a importação não o aplica.
+Migrações: o schema 4 liga os três agentes novos (FRIDAY, EDITH e Vision) e os põe no fim da ordem; o schema 5 traz `bar`, `presentation` e os campos por agente (modo de integração, ação ao tocar, mudo, pausa), e aplica o `tap` antigo (ação e app de foco) a todos os agentes; o schema 6 traz `stats`, e quem vem de um schema menor recebe `StatsPreferences()` (estatísticas ligadas, com as cinco métricas padrão) sem perder nada. Migração do guia de início (schema 3): `hasCompletedOnboarding` é `false` por padrão, mas `PreferencesStore.load` o marca `true` quando as preferências gravadas são de um formato anterior ao 3, porque quem já tinha configurações usa o app e não deve ver o guia de novo. `resetAll` e a importação de configurações (`keepingOnboarding(of:)`) preservam o valor atual; ele vai no arquivo exportado, mas a importação não o aplica.
 
 `PreferencesStore.load` nunca descarta dado em silêncio: se a decodificação falha (ou o valor salvo não é um bloco de dados), registra `Logger.warning`, guarda a cópia em `preferences.corrupted` (`PreferencesStore.corruptedStorageKey`) e devolve os padrões (um `schemaVersion` maior que o suportado, por exemplo depois de voltar a uma versão antiga do app, também guarda a cópia, mas usa o que foi possível ler); a próxima gravação substitui a chave principal e preserva a cópia.
 
 ## Janela de Preferências
 
-`PreferencesWindowController` é uma janela estilo Configurações do Sistema: um `NSSplitViewController` com a barra lateral à esquerda (`PreferencesSidebarViewController`, `NSTableView` em `.sourceList`, ícone colorido em SF Symbols com lista de alternativas para o macOS 13) e, à direita, `PreferencesDetailViewController`, uma `NSScrollView` que mostra um painel por vez. Sem abas na barra de ferramentas; título invisível e `fullSizeContentView`. Tamanho padrão 760 × 560, mínimo 700 × 480 (`PreferencesStyle.Metrics`). Os painéis vêm do enum `PreferencesPane` (`assistants`, `appearance`, `behavior`, `touch`, `hooks`, `advanced`), que define título, subtítulo, símbolos, cor do ícone, a fábrica e `restore(_:)`. Para acrescentar um painel: um caso novo, seus textos em `Strings.Panes` e uma subclasse de `PreferencesPaneViewController`.
+`PreferencesWindowController` é uma janela estilo Configurações do Sistema: um `NSSplitViewController` com a barra lateral à esquerda (`PreferencesSidebarViewController`, `NSTableView` em `.sourceList`, ícone colorido em SF Symbols com lista de alternativas para o macOS 13) e, à direita, `PreferencesDetailViewController`, uma `NSScrollView` que mostra um painel por vez. Sem abas na barra de ferramentas; título invisível e `fullSizeContentView`. Tamanho padrão 760 × 560, mínimo 700 × 480 (`PreferencesStyle.Metrics`). Os painéis vêm do enum `PreferencesPane` (`assistants`, `appearance`, `behavior`, `touch`, `stats`, `hooks`, `advanced`), que define título, subtítulo, símbolos, cor do ícone, a fábrica e `restore(_:)`. Para acrescentar um painel: um caso novo, seus textos em `Strings.Panes` e uma subclasse de `PreferencesPaneViewController`.
 
 ```text
 App/UI/                                design system, reutilizado pelo Diagnóstico
@@ -268,6 +272,7 @@ Painéis:
 - **Aparência**: brilho, tamanho e ordem dos agentes (botões subir e descer). Prévia ao vivo no topo.
 - **Comportamento**: feedback, limiares de espera, Reduzir Movimento, **barra e prioridade** (`BarPreferences`), **efeitos** (intensidade), **onde mostrar** (`PresentationPreferences`) e a seção Touch Bar (recuperação automática com intervalo, mostrar assistentes ociosos).
 - **Toque**: por agente, a ação ao tocar com seus parâmetros (app a focar por `NSOpenPanel` só com `.app`, com o identificador lido do `Info.plist` por `ApplicationReference.read`; endereço; atalho) e "abrir se fechado".
+- **Estatísticas** (`StatsPreferencesViewController`): chave geral, onde as estatísticas aparecem agora, lista de métricas com liga/desliga e setas de ordem (cada linha mostra a leitura real ou o motivo da indisponibilidade), estilo, intervalo, unidade, rótulos, modo compacto e limites de atenção e crítico. A prévia ao vivo (`StatsLivePreviewView`) usa o mesmo `SystemStatsStripView` e entra no hub como superfície `preferencesPreview` só enquanto o painel está visível.
 - **Hooks**: por agente, selo de estado, caminho, versão do encaminhador (Cursor) e aviso de desatualizado; instalar, remover e pré-visualizar por agente via `HookActionsPresenter` e `HookConfigurationManager.install(targets:)`/`uninstall(targets:)`, com o mesmo backup, rollback e remoção segura de sempre.
 - **Avançado**: porta (com confirmação), sessões, abrir no login, nível de log, exportar e importar, restaurar tudo.
 
@@ -293,9 +298,9 @@ Recarregamento: `commit(_:)` sanitiza, grava por `PreferencesHost.preferencesWin
 
 CLI de hooks: `HookCommandLine` (`Hooks/`) executa `--preview-hooks`, `--install-hooks` e `--uninstall-hooks` e devolve `Result` com `status`, linhas de stdout e linhas de stderr. Sucesso sai com 0; erro sai com 1 e uma única mensagem em stderr (`Falha na configuração de hooks: ...`, sem passar pelo `Logger`), sem a linha de sucesso. `AppDelegate.runHookCommands` só imprime e sai com o status (`exit` em erro, `NSApp.terminate` em sucesso), então quem chama o binário (com `set -e`) falha de verdade. `--uninstall-hooks` usa `uninstallEverything`, que também remove o `notify` do Codex. `STARKBAR_HOME` (pasta absoluta existente, lida em `AppConfiguration.parse`) troca o HOME só desses três comandos (`HookCommandLine.manager(for:port:fallback:)`); no uso normal é ignorada.
 
-Timers: `CommonModeTimer.schedule` cria o `Timer` e o adiciona a `RunLoop.main` em `.common`. Vale para a conferência de expiração (20 s), a recuperação da Touch Bar (1 s) e o refresh do diagnóstico (2 s), que continuam rodando com menu da barra de menus, alerta modal ou rastreamento de mouse abertos.
+Timers: `CommonModeTimer.schedule` cria o `Timer` e o adiciona a `RunLoop.main` em `.common`. Vale para a conferência de expiração (20 s), a recuperação da Touch Bar (1 s) e o refresh do diagnóstico (2 s), que continuam rodando com menu da barra de menus, alerta modal ou rastreamento de mouse abertos. A coleta das estatísticas usa `DelayedTask` (não `CommonModeTimer`); que ela continue ativa com o menu aberto é um item a verificar em hardware ([TOUCHBAR.md](TOUCHBAR.md#checklist-para-a-touch-bar-física)).
 
-Argumentos de execução para desenvolvimento: `--show-preferences`, `--preferences-pane=assistants|appearance|behavior|touch|hooks|advanced` e `--appearance=light|dark`. Capturas de conferência saem de `CaptureGenerationTests`, que renderiza cada painel inteiro e a janela montada (barra lateral e painel, sobre o fundo da janela) fora da tela nos dois modos; só roda por `Scripts/dev.sh renders [--output pasta]` (equivale a `STARKBAR_CAPTURE_DIR=<pasta> swift test --filter CaptureGenerationTests`). O destino padrão é um diretório temporário fora do repositório; as imagens não são versionadas. Fora da tela a janela não é a principal, então interruptores e o item selecionado da barra lateral aparecem sem a cor de destaque: é artefato da renderização, não da interface.
+Argumentos de execução para desenvolvimento: `--show-preferences`, `--preferences-pane=assistants|appearance|behavior|touch|stats|hooks|advanced` e `--appearance=light|dark`. Capturas de conferência saem de `CaptureGenerationTests`, que renderiza cada painel inteiro e a janela montada (barra lateral e painel, sobre o fundo da janela) fora da tela nos dois modos; só roda por `Scripts/dev.sh renders [--output pasta]` (equivale a `STARKBAR_CAPTURE_DIR=<pasta> swift test --filter CaptureGenerationTests`). O destino padrão é um diretório temporário fora do repositório; as imagens não são versionadas. Fora da tela a janela não é a principal, então interruptores e o item selecionado da barra lateral aparecem sem a cor de destaque: é artefato da renderização, não da interface.
 
 `LoginItemService` (`Integration/`) encapsula `SMAppService.mainApp` e expõe os estados habilitado, requer aprovação, desabilitado e indisponível; é usado pelo guia de início, por Preferências > Avançado e pelo desinstalador, sempre por `LoginItemControlling` (injetável nos testes).
 
@@ -341,7 +346,7 @@ OnboardingWindowController       janela de largura fixa (700 pt) que acompanha a
 ```text
 DiagnosticsInput           tudo o que a tela mostra, já coletado (ambiente, Touch Bar, servidor, hooks, sessões, eventos, pasta pessoal, fuso)
 DiagnosticsViewModel       puro e Equatable, nasce só do input: Status (ok, atenção, erro, desconhecido), Banner (estado geral em uma frase),
-  +Cards                   cartões Touch Bar, Servidor, Hooks, Ambiente e Sessões; linhas rótulo/valor/selo e, em problema, causa e ação
+  +Cards                   cartões Touch Bar, Servidor, Hooks, Ambiente e Sessões; +Stats: cartão Estatísticas do sistema (métricas ativas, sensores com leitura, motivo de cada indisponível, intervalo, estado do hub, superfícies visíveis, amostras e custo médio); linhas rótulo/valor/selo e, em problema, causa e ação
 DiagnosticsReportBuilder   texto exportável; estado geral, problemas e ambiente vêm do view model, o resto são as leituras brutas
 DiagnosticsFormat          formatação pura: IDs abreviados (`abcd…wxyz`), `~` no lugar do home, hora, nome de arquivo
 RecentEventLog             anel de 50 eventos; sessão e ferramenta só entram se passam por `HookEventParser.validatedIdentifier`
@@ -420,9 +425,62 @@ API só de teste (`isAnimating`, `spinners`, `infiniteAnimationKeys`...) fica em
 
 `PresentationRouter` escolhe a superfície com `PresentationResolution.resolve(requested:touchBarUsable:)`: `automatico` usa a Touch Bar quando ela é utilizável (hardware, TouchBarServer e ponte global) e o HUD caso contrário; `touchBar` sem Touch Bar utilizável cai no HUD, e o motivo aparece no Diagnóstico (linha "Superfície ativa"). A troca ao mudar a preferência é imediata: a superfície anterior some, a nova recebe preferências e lanes e aparece se houver agente visível. A disponibilidade só é sondada de novo quando a superfície pedida muda. As superfícies secundárias são criadas sob demanda. Toque num holograma (HUD) e a ação principal do menu usam o mesmo `AgentTapActionRunner`; as demais ações do menu passam por `AssistantCoordinator.handleSurfaceAction`.
 
+## Estatísticas do sistema
+
+A feature mostra leituras reais do Mac (CPU, RAM, GPU, armazenamento, temperatura, rede, bateria e ventoinha) na Touch Bar, no HUD e no menu. Ela se divide em um núcleo portável (só `Foundation`) e uma camada macOS que lê os sensores e desenha.
+
+```mermaid
+flowchart LR
+  subgraph MAC["Camada macOS: Integration/Metrics"]
+    CPU["CPUUsageSampler: host_processor_info"]
+    MEM["MemoryUsageSampler: host_statistics64"]
+    GPU["GPUUsageSampler: IORegistry"]
+    STO["StorageUsageSampler: volume"]
+    NET["NetworkRateSampler: getifaddrs"]
+    BAT["BatterySampler: IOKit"]
+    THM["ThermalSampler: SMC Intel"]
+    MAC1["MacMetricsSampler: despacha por métrica"]
+  end
+  CPU --> MAC1
+  MEM --> MAC1
+  GPU --> MAC1
+  STO --> MAC1
+  NET --> MAC1
+  BAT --> MAC1
+  THM --> MAC1
+  MAC1 -->|"MetricsSampling.sample"| HUB["SystemMetricsSampler (hub, MainActor)"]
+  PREF["StatsPreferences"] -->|"apply(stats:)"| HUB
+  VIS["setVisible(_:forSurface:)"] --> HUB
+  HUB -->|"Task.detached utility"| MAC1
+  HUB --> HIS["MetricsHistory: anel de 60 pontos por métrica"]
+  HUB -->|"suaviza CPU e GPU em 3 amostras"| SNAP["MetricsSnapshot"]
+  SNAP --> TP["ThresholdPolicy: calmo, atenção ou crítico"]
+  SNAP --> STRIP["SystemStatsStripView: RingGaugeLayer ou SegmentBarLayer"]
+  TP --> STRIP
+  STRIP --> TB["Touch Bar: item com.starkbar.app.stats"]
+  STRIP --> HUDV["HUD: faixa de 260 pt"]
+  STRIP --> MENU["Menu da barra: submenu Estatísticas"]
+  STRIP --> PRV["Preferências: prévia ao vivo"]
+```
+
+Fluxo e regras:
+
+- `SystemMetricsProviding` (`Integration/`, `@MainActor`) é o que o `AssistantCoordinator` conhece: `apply(stats:)`, `setVisible(_:forSurface:)`, `latestSnapshot`, `onSnapshot` e `runtimeStatus`. O `SystemMetricsSampler` é a implementação real; `IdleMetricsProvider` e os dublês de teste (`FakeMetricsSampler`, `FakeSystemMetricsProvider`, `FakeMetricReaders`) a substituem. `MetricsSampling` (`Stats/`, `Sendable`) é a fronteira para os amostradores.
+- **Pausa sem superfície visível:** o hub só coleta com `isEnabled`, ao menos uma métrica ligada e ao menos uma superfície visível (`touchBar`, `hud`, `menuBar` ou `preferencesPreview`, ids de `StatsSurfaceID`). Cada `StatsPresentingSurface` avisa por `onStatsVisibilityChange`; a Touch Bar reporta visível só com a ponte global disponível, o HUD enquanto está presente e não foi ocultado pelo usuário, a prévia das Preferências enquanto o painel Estatísticas está na tela e a barra de menus só enquanto o menu está aberto. Ao pausar, o timer é cancelado, a geração é incrementada (o resultado de uma coleta em voo é descartado) e nada fica agendado.
+- **Coleta fora da main:** a cada tick o hub cria uma `Task.detached(priority: .utility)` que chama `sampleAll`; no máximo uma coleta em voo (tick durante uma coleta é ignorado). Mudar as métricas ligadas reinicia a coleta; mudar só o intervalo reagenda. Depois do primeiro resultado, métricas que dependem de duas leituras (CPU e rede, `notYetSampled`) ganham uma segunda coleta em até 0,5 s.
+- **Suavização e histórico:** `MetricsHistory` é um anel por métrica (60 pontos). Só CPU e GPU são suavizadas (média móvel de 3 amostras no valor normalizado); o valor bruto mostrado continua o da leitura.
+- **Limiares:** `ThresholdPolicy` (derivada de `StatsPreferences.thresholds`, saneada em `MetricThresholds.sanitized(for:)`) devolve `calm`, `attention` ou `critical` por leitura; só CPU, RAM, GPU, armazenamento e temperatura têm limites (a temperatura sempre em °C, a unidade só muda a exibição).
+- **Nada inventado:** cada amostrador devolve `MetricReading.available` ou `.unavailable(metric, MetricUnavailableReason)`. Valores não finitos ou implausíveis (temperatura fora de 0...130 °C, RPM fora de 0...20 000) viram indisponíveis. A tira omite as indisponíveis e o Diagnóstico mostra o motivo (`MetricsRuntimeStatus.unavailable`).
+- **Layout:** `StatsStripLayout` é puro. Orçamento de 800 pt na Touch Bar e 260 pt no HUD; passos de compactação (`ringSteps` e `barSteps`) tiram rótulos, reduzem medidores e espaços e, só no fim, escondem as métricas do final da lista (`hidden`). Sem métricas visíveis o tamanho é zero e o `TouchBarController` tira o item da barra (`itemIdentifiers(includingStats:)`) em vez de deixar espaço.
+- **Apple Silicon:** `ThermalSampler` lê as chaves SMC de Intel (`TC0P`, `TG0P`, `F0Ac` e afins); em Apple Silicon devolve `notSupportedOnThisMac`. Os sensores HID privados ainda não existem (pendência no [ROADMAP.md](ROADMAP.md)).
+
+Núcleo portável (`Stats/*` e `Core/StatsPreferences.swift`, só `Foundation`; `App/Strings+Stats.swift` também não importa nada além de `Foundation`): modelo de métricas, histórico, limiares, formatação, motivos de indisponibilidade e o protocolo `MetricsSampling`. Camada macOS: `Integration/Metrics/*` (`host_processor_info`, `host_statistics64`, IORegistry, `URLResourceKey`, `getifaddrs`, IOKit e `AppleSMC`), `SystemMetricsSampler`, `TouchBar/Stats/*` (Core Animation), `App/Presentation/StatsPresenting.swift` e os painéis. `PortableCoreImportsTests` lista os arquivos portáveis.
+
+Testes: `StatsCoreTests` (modelo, histórico, limiares, formatação), `MetricSamplersTests` e `SystemMetricsSamplerTests` (leitores falsos e relógio injetado), `StatsStripLayoutTests`, `SystemStatsStripViewTests`, `StatsPresentationTests`, `StatsMetricsObserversTests`, `StatsPreferencesTests`, `StatsPreferencesPaneTests`, `StatsDiagnosticsTests` e `RealSensorsSmokeTests` (leitura real, sem asserir valores).
+
 ## Portabilidade
 
-Núcleo portável: estado (`State/`), sessões (`Session/`), parser e catálogo de hooks (`Hooks/`), adaptadores e catálogo de agentes (`Agents/`), preferências (`Core/*Preferences*`), seleção de lanes e `PresentationResolution`/`MenuBarModel`. Esses arquivos só importam `Foundation`; `PortableCoreImportsTests` mantém uma lista explícita deles e falha se algum importar `AppKit`, `Network`, `SwiftUI` ou outro framework de plataforma (e varre `Agents/`, `State/`, `Session/` e `Hooks/` mesmo para arquivos fora da lista).
+Núcleo portável: estado (`State/`), sessões (`Session/`), parser e catálogo de hooks (`Hooks/`), adaptadores e catálogo de agentes (`Agents/`), preferências (`Core/*Preferences*`), estatísticas (`Stats/`, `Core/StatsPreferences.swift`), seleção de lanes e `PresentationResolution`/`MenuBarModel`. Esses arquivos só importam `Foundation`; `PortableCoreImportsTests` mantém uma lista explícita deles e falha se algum importar `AppKit`, `Network`, `SwiftUI` ou outro framework de plataforma (e varre `Agents/`, `State/`, `Session/` e `Hooks/` mesmo para arquivos fora da lista).
 
 ```mermaid
 flowchart TB
@@ -431,6 +489,7 @@ flowchart TB
     HK["Hooks: parser e catálogo de eventos"]
     AG["Agents: catálogo e adaptadores"]
     PF["Preferências"]
+    SS["Stats: métricas, histórico, limiares e formatação"]
     SEL["LaneSelector, PresentationResolution e MenuBarModel"]
   end
   CT["PlatformServices: LocalEventServing, ExternalOpening, ApplicationFocusing, PreferencesPersisting, PresentationSurfaceController"]
@@ -438,6 +497,7 @@ flowchart TB
     SRV["LocalHTTPServer com Network"]
     UI["TouchBar, HUD, barra de menus e janelas com AppKit"]
     STO["PreferencesStore com UserDefaults"]
+    MET["Amostradores de métricas e SystemMetricsSampler"]
     FOC["Foco de apps e abertura de URLs"]
     PRIV["Integration: APIs privadas e item de login"]
   end

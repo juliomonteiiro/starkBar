@@ -14,6 +14,7 @@ Documento de pesquisa e planejamento, iniciado em 20/12/2026 e atualizado em 21/
 | C | Personalidade (modo ambiente, sons) | Planejada, sem código |
 | G | Aprovação automática de ferramentas de baixo risco | Planejada, sem código; exige auditoria de segurança dedicada |
 | F4 e F5 | Aider e Windsurf | Planejadas, sem código |
+| Estatísticas | Estatísticas do sistema na Touch Bar, no HUD e no menu | Implementada em Macs Intel; temperatura e ventoinha em Apple Silicon pendentes; validação na Touch Bar física pendente |
 | Linux e Windows | Outras plataformas | Não existem; só a fronteira portável do núcleo |
 
 O que ficou NÃO CONFIRMADO depende de teste no hardware ou no aplicativo real e está listado como tarefa de verificação nas fases. O texto das fases abaixo descreve o plano original e pode citar arquivos e nomes que não existem no código atual.
@@ -514,3 +515,6 @@ Nenhuma decisão de produto pendente. As três pendências anteriores (host do C
 - (resolvido na etapa f11-app-only) `--uninstall-hooks` e **Desinstalar Stark Bar…** removem o `notify` do Codex.
 - `PlatformServices` ainda não é injetado no `AssistantCoordinator` (o app usa as implementações macOS direto) e a primeira sondagem da Touch Bar (`ioreg` e `pgrep`) roda de forma síncrona na thread principal na abertura do app; depois ela é cacheada por 30 s. Tornar a primeira sondagem assíncrona exige que o `PresentationRouter` aceite uma resolução inicial provisória.
 - Aider, Windsurf, Linux, Windows e extensões de IDE (itens da Fase F acima).
+- Estatísticas do sistema: temperatura e ventoinha em Apple Silicon dependem de sensores HID privados (API não documentada); não implementados. Hoje essas métricas voltam `notSupportedOnThisMac` e o Diagnóstico explica. Antes de implementar: medir a estabilidade entre versões do macOS, manter tudo isolado em `Integration/Metrics/` e atualizar o [SECURITY.md](../SECURITY.md).
+- Estatísticas do sistema: validar na Touch Bar física o checklist 14 a 20 do `TOUCHBAR.md` (largura ao lado dos cinco agentes, anéis e barras, limiares, HUD, menu, item que some sem deixar espaço, coleta com o menu aberto em modo de rastreamento e pausa sem superfície visível).
+- Estatísticas do sistema, ideias curtas (sem compromisso): histórico em minigráfico no HUD, uso por núcleo, escolha do volume de armazenamento e da interface de rede, alerta ao cruzar o limite crítico e mais de uma temperatura (CPU e GPU separadas).
