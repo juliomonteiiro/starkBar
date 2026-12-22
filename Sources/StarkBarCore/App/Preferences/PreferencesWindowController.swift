@@ -8,6 +8,9 @@ final class PreferencesWindowController: NSWindowController {
     private let panes: [(pane: PreferencesPane, controller: PreferencesPaneViewController)]
     private(set) var selectedPane: PreferencesPane
     private var keyWindowObserver: ObserverToken?
+    private var visibilityObservers: [ObserverToken] = []
+    private var activePane: PreferencesPane?
+    private(set) var isWindowShown = false
 
     init(
         host: PreferencesHost,
@@ -64,6 +67,18 @@ final class PreferencesWindowController: NSWindowController {
                 self?.reload()
             }
         }
+        let visibilityChanges: [(Notification.Name, Bool)] = [
+            (NSWindow.willCloseNotification, false),
+            (NSWindow.didMiniaturizeNotification, false),
+            (NSWindow.didDeminiaturizeNotification, true)
+        ]
+        visibilityObservers = visibilityChanges.map { name, shown in
+            ObserverToken(name: name, object: window, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.updateActivity(windowShown: shown)
+                }
+            }
+        }
         _ = sidebar.view
         sidebar.select(initialPane)
         show(initialPane)
@@ -84,6 +99,16 @@ final class PreferencesWindowController: NSWindowController {
         window?.makeKeyAndOrderFront(nil)
         window?.makeFirstResponder(sidebar.tableView)
         AppActivation.bringToFront()
+        updateActivity(windowShown: true)
+    }
+
+    func updateActivity(windowShown: Bool) {
+        isWindowShown = windowShown
+        syncActivePane()
+    }
+
+    var currentlyActivePane: PreferencesPane? {
+        activePane
     }
 
     func select(pane: PreferencesPane) {
@@ -122,5 +147,20 @@ final class PreferencesWindowController: NSWindowController {
         controller.refreshFromSystem()
         controller.reloadContent()
         controller.paneDidAppear()
+        syncActivePane()
+    }
+
+    private func syncActivePane() {
+        let target = isWindowShown ? selectedPane : nil
+        guard target != activePane else {
+            return
+        }
+        if let previous = activePane {
+            controller(for: previous)?.paneActivityDidChange(isActive: false)
+        }
+        activePane = target
+        if let target {
+            controller(for: target)?.paneActivityDidChange(isActive: true)
+        }
     }
 }

@@ -15,10 +15,10 @@ final class PreferencesRenderTests: XCTestCase {
         return view
     }
 
-    func testPaneCatalogHasTheSixPanesWithSymbolsAndTitles() {
+    func testPaneCatalogHasTheSevenPanesWithSymbolsAndTitles() {
         XCTAssertEqual(
             PreferencesPane.allCases.map(\.rawValue),
-            ["assistants", "appearance", "behavior", "touch", "hooks", "advanced"]
+            ["assistants", "appearance", "behavior", "touch", "stats", "hooks", "advanced"]
         )
         for pane in PreferencesPane.allCases {
             XCTAssertFalse(pane.title.isEmpty, "\(pane)")

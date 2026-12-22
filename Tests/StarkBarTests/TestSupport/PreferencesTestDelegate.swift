@@ -17,6 +17,9 @@ final class PreferencesTestDelegate: PreferencesHost {
     let fakePanels = FakePreferencesPanels()
     private(set) var saved: [StarkBarPreferences] = []
     private(set) var confirmationTitles: [String] = []
+    let metricsProvider = FakeSystemMetricsProvider()
+    private var metricObservers: [(id: Int, handler: @MainActor (MetricsSnapshot) -> Void)] = []
+    private var nextObserverID = 0
 
     init(preferences: StarkBarPreferences = .standard, home: URL? = nil, confirmHooks: Bool = true) {
         currentPreferences = preferences
@@ -28,6 +31,38 @@ final class PreferencesTestDelegate: PreferencesHost {
 
     var panels: PreferencesPanels {
         fakePanels
+    }
+
+    var metricsSnapshot: MetricsSnapshot {
+        metricsProvider.latestSnapshot
+    }
+
+    var metricsStatus: MetricsRuntimeStatus {
+        metricsProvider.runtimeStatus
+    }
+
+    var metricObserverCount: Int {
+        metricObservers.count
+    }
+
+    func setMetricsVisible(_ visible: Bool, forSurface surface: String) {
+        metricsProvider.setVisible(visible, forSurface: surface)
+    }
+
+    func observeMetrics(_ handler: @escaping @MainActor (MetricsSnapshot) -> Void) -> MetricsObservation {
+        let id = nextObserverID
+        nextObserverID += 1
+        metricObservers.append((id: id, handler: handler))
+        return MetricsObservation { [weak self] in
+            self?.metricObservers.removeAll { $0.id == id }
+        }
+    }
+
+    func emitMetrics(_ snapshot: MetricsSnapshot) {
+        metricsProvider.emit(snapshot)
+        for observer in metricObservers {
+            observer.handler(snapshot)
+        }
     }
 
     func preferencesWindow(didChange preferences: StarkBarPreferences) {

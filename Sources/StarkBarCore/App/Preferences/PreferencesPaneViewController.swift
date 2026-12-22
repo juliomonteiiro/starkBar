@@ -83,6 +83,9 @@ class PreferencesPaneViewController: NSViewController {
     func paneDidAppear() {
     }
 
+    func paneActivityDidChange(isActive: Bool) {
+    }
+
     override func loadView() {
         let root = PreferencesDocumentView(frame: NSRect(x: 0, y: 0, width: PreferencesStyle.Metrics.contentMaximumWidth, height: 400))
         view = root

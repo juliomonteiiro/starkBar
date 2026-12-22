@@ -6,6 +6,10 @@ protocol PreferencesHost: AnyObject {
     var isServerRunning: Bool { get }
     var hookActions: HookActionsPresenter { get }
     var panels: PreferencesPanels { get }
+    var metricsSnapshot: MetricsSnapshot { get }
+    var metricsStatus: MetricsRuntimeStatus { get }
+    func setMetricsVisible(_ visible: Bool, forSurface surface: String)
+    func observeMetrics(_ handler: @escaping @MainActor (MetricsSnapshot) -> Void) -> MetricsObservation
     func preferencesWindow(didChange preferences: StarkBarPreferences)
     func confirm(title: String, message: String, action: String) -> Bool
 }
@@ -35,6 +39,22 @@ final class CoordinatorPreferencesHost: PreferencesHost {
 
     var isServerRunning: Bool {
         coordinator.serverRunning
+    }
+
+    var metricsSnapshot: MetricsSnapshot {
+        coordinator.metricsSnapshot
+    }
+
+    var metricsStatus: MetricsRuntimeStatus {
+        coordinator.metricsStatus
+    }
+
+    func setMetricsVisible(_ visible: Bool, forSurface surface: String) {
+        coordinator.setMetricsVisible(visible, forSurface: surface)
+    }
+
+    func observeMetrics(_ handler: @escaping @MainActor (MetricsSnapshot) -> Void) -> MetricsObservation {
+        coordinator.observeMetrics(handler)
     }
 
     func preferencesWindow(didChange preferences: StarkBarPreferences) {

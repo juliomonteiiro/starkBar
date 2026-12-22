@@ -5,6 +5,7 @@ enum PreferencesPane: String, CaseIterable {
     case appearance
     case behavior
     case touch
+    case stats
     case hooks
     case advanced
 
@@ -18,6 +19,8 @@ enum PreferencesPane: String, CaseIterable {
             return Strings.Panes.behavior
         case .touch:
             return Strings.Panes.touch
+        case .stats:
+            return Strings.Panes.stats
         case .hooks:
             return Strings.Panes.hooks
         case .advanced:
@@ -35,6 +38,8 @@ enum PreferencesPane: String, CaseIterable {
             return Strings.Panes.behaviorSubtitle
         case .touch:
             return Strings.Panes.touchSubtitle
+        case .stats:
+            return Strings.Panes.statsSubtitle
         case .hooks:
             return Strings.Panes.hooksSubtitle
         case .advanced:
@@ -52,6 +57,8 @@ enum PreferencesPane: String, CaseIterable {
             return ["slider.horizontal.3"]
         case .touch:
             return ["hand.tap.fill", "hand.point.up.left.fill", "cursorarrow.click"]
+        case .stats:
+            return ["chart.bar.xaxis", "gauge.with.dots.needle.67percent", "chart.bar.fill"]
         case .hooks:
             return ["link"]
         case .advanced:
@@ -70,6 +77,8 @@ enum PreferencesPane: String, CaseIterable {
             return .systemOrange
         case .touch:
             return .systemTeal
+        case .stats:
+            return .systemIndigo
         case .hooks:
             return .systemGreen
         case .advanced:
@@ -94,6 +103,8 @@ enum PreferencesPane: String, CaseIterable {
             let touchBar = preferences.touchBar
             preferences.reset(.touch)
             preferences.touchBar = touchBar
+        case .stats:
+            preferences.reset(.stats)
         case .hooks:
             break
         case .advanced:
@@ -123,6 +134,8 @@ enum PreferencesPane: String, CaseIterable {
             return BehaviorPreferencesViewController(host: host, previewScenarios: previewScenarios)
         case .touch:
             return TouchPreferencesViewController(host: host, previewScenarios: previewScenarios)
+        case .stats:
+            return StatsPreferencesViewController(host: host, previewScenarios: previewScenarios)
         case .hooks:
             return HooksPreferencesViewController(host: host, previewScenarios: previewScenarios)
         case .advanced:
