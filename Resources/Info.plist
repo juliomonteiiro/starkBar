@@ -6,6 +6,8 @@
 	<string>pt-BR</string>
 	<key>CFBundleExecutable</key>
 	<string>StarkBar</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.starkbar.app</string>
 	<key>CFBundleInfoDictionaryVersion</key>

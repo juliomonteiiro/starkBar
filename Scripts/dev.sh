@@ -31,6 +31,7 @@ Comandos:
                      gera capturas de conferência fora da tela (opt-in; saída temporária)
   capture [ARQUIVO.png]
                      captura a Touch Bar com screencapture -b
+  icon               gera Resources/AppIcon.icns a partir de Scripts/icon.swift
   check [RAIZ]       verifica a política de código sem comentários
 
 Variáveis:
@@ -176,6 +177,8 @@ cmd_build() {
   [[ "$build_number" =~ $build_pattern ]] || die "STARKBAR_BUILD inválido: $build_number"
   "$plist_buddy" -c "Set :CFBundleShortVersionString $version" "$APP_BUNDLE/Contents/Info.plist"
   "$plist_buddy" -c "Set :CFBundleVersion $build_number" "$APP_BUNDLE/Contents/Info.plist"
+  install -m 644 "$ROOT/Resources/AppIcon.icns" "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
+  : > "$BUILD_DIR/.metadata_never_index"
   install -m 755 "$ROOT/Resources/$FORWARDER_NAME" "$APP_BUNDLE/Contents/Resources/$FORWARDER_NAME"
   verify_bundled_forwarder "$APP_BUNDLE/Contents/Resources/$FORWARDER_NAME"
 
@@ -354,6 +357,17 @@ cmd_capture() {
   file "$output"
 }
 
+cmd_icon() {
+  (( $# == 0 )) || usage_error "icon não aceita argumentos"
+  local work
+  work="$(mktemp -d -t starkbar-icon)"
+  swiftc -O "$ROOT/Scripts/icon.swift" -o "$work/icon"
+  "$work/icon" "$work/AppIcon.iconset"
+  iconutil -c icns "$work/AppIcon.iconset" -o "$ROOT/Resources/AppIcon.icns"
+  rm -rf -- "$work"
+  print -- "Gerado $ROOT/Resources/AppIcon.icns"
+}
+
 cmd_check() {
   local root="${1:-$ROOT}" directory
   local -a files
@@ -516,5 +530,6 @@ case "$command" in
   renders) cmd_renders "$@" ;;
   capture) cmd_capture "$@" ;;
   check) cmd_check "$@" ;;
+  icon) cmd_icon "$@" ;;
   *) usage_error "comando inválido: $command" ;;
 esac
