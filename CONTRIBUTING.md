@@ -4,6 +4,10 @@ Obrigado pelo interesse no Stark Bar. Este guia reúne o que é preciso para com
 
 Ao participar, você concorda com o [Código de conduta](CODE_OF_CONDUCT.md). Problemas de segurança seguem o [SECURITY.md](SECURITY.md), não o fluxo comum.
 
+## Reportar problemas e sugerir ideias
+
+Encontrou um bug, um comportamento estranho ou tem uma ideia? [Abra uma issue no GitHub](https://github.com/juliomonteiiro/starkBar/issues/new) depois de procurar nas [issues existentes](https://github.com/juliomonteiiro/starkBar/issues). Informe a versão do Stark Bar e do macOS, o modelo do Mac, o agente e a versão dele, os passos para reproduzir e o relatório do **Diagnóstico** (menu > **Abrir diagnóstico** > copiar relatório). Revise o relatório antes de publicar. Vulnerabilidades seguem o [SECURITY.md](SECURITY.md) e não devem ir em issue pública.
+
 ## Licença e contribuições
 
 O Stark Bar é distribuído sob a [PolyForm Noncommercial License 1.0.0](LICENSE) (SPDX `PolyForm-Noncommercial-1.0.0`). Isso é uma licença **source-available**: você pode ler, estudar, usar e modificar o código, mas ela **não é open source pela definição da OSI**, porque proíbe o uso comercial.

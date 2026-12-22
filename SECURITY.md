@@ -1,5 +1,7 @@
 # Segurança
 
+Este arquivo é só para vulnerabilidades. Bugs comuns, dúvidas e sugestões vão em [issues no GitHub](https://github.com/juliomonteiiro/starkBar/issues/new).
+
 ## Como reportar
 
 Se você encontrou uma vulnerabilidade, **não a divulgue em issue, PR ou discussão públicos**. Use o relato privado de vulnerabilidades do GitHub (aba **Security** do repositório > **Report a vulnerability**, se estiver habilitado) ou, se ele não estiver disponível, entre em contato de forma privada com a pessoa mantenedora pelo canal indicado no perfil do GitHub, e inclua:

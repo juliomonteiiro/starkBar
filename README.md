@@ -28,6 +28,7 @@ Só forma e movimento, sem texto: de relance você vê se cada agente está pens
 - [Exemplos](#exemplos): [simular](#1-simular-um-evento), [curl](#2-enviar-eventos-com-curl), [preferências](#3-exportar-e-importar-preferências), [toque](#4-ação-de-toque-por-agente), [prioridade](#5-prioridade-da-barra)
 - [Mac sem Touch Bar](#mac-sem-touch-bar)
 - [Perguntas frequentes e solução de problemas](#perguntas-frequentes-e-solução-de-problemas)
+- [Encontrou um problema?](#encontrou-um-problema)
 - [Privacidade e segurança](#privacidade-e-segurança)
 - [Desenvolvimento](#desenvolvimento) e [Contribuição](#contribuição)
 - [Documentação](Documentation/README.md) · [Licença](#licença)
@@ -379,6 +380,21 @@ Backups dos arquivos de hooks (permissão 0600, os 10 mais recentes por arquivo)
 
 Ícone da barra de menus > **Desinstalar Stark Bar…** (ou Preferências > Avançado > **Desinstalar…**). O app mostra o que será removido e pede confirmação: hooks dos cinco agentes (inclui o `notify` do Codex, só se for do Stark Bar; hooks de terceiros ficam), item de início de sessão, preferências (há **Manter minhas preferências**) e logs. Depois arraste **StarkBar.app** para o Lixo. Os backups ficam em `~/Library/Application Support/StarkBar/backups` e podem ser apagados à mão. Para tirar só os hooks: Preferências > Hooks > **Remover…**.
 </details>
+
+## Encontrou um problema?
+
+Se a solução de problemas acima não resolveu, [abra uma issue no GitHub](https://github.com/juliomonteiiro/starkBar/issues/new). Procure antes nas [issues existentes](https://github.com/juliomonteiiro/starkBar/issues); se já houver uma igual, comente nela.
+
+Para a issue ser resolvida mais rápido, inclua:
+
+- a versão do Stark Bar (menu do app > **Sobre o Stark Bar**) e a do macOS;
+- o modelo do Mac e se ele tem Touch Bar (Intel ou Apple Silicon);
+- o agente envolvido (Claude Code, Cursor, Codex CLI, Gemini CLI ou Copilot CLI) e a versão dele;
+- o que você esperava, o que aconteceu e os passos para reproduzir;
+- o relatório do **Diagnóstico** (menu > **Abrir diagnóstico** > copiar relatório): ele traz o estado dos hooks, da porta e das estatísticas, e não inclui prompts, comandos nem leituras de sensores;
+- uma captura de tela ou vídeo curto, quando for um problema visual.
+
+Antes de enviar, confira o relatório e apague o que não quiser publicar. Ideias e sugestões também entram como issue. **Vulnerabilidades não vão em issue pública**: use o canal privado do [SECURITY.md](SECURITY.md).
 
 ## Privacidade e segurança
 
