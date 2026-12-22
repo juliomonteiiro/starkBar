@@ -2,150 +2,194 @@ import AppKit
 import CoreGraphics
 import Foundation
 
-struct Palette {
-    static let cyan = CGColor(red: 0.35, green: 0.84, blue: 1.0, alpha: 1)
-    static let deepCyan = CGColor(red: 0.10, green: 0.50, blue: 0.80, alpha: 1)
+enum Palette {
+    static let cyan = CGColor(red: 0.38, green: 0.86, blue: 1.0, alpha: 1)
+    static let ice = CGColor(red: 0.80, green: 0.96, blue: 1.0, alpha: 1)
+    static let deep = CGColor(red: 0.08, green: 0.45, blue: 0.78, alpha: 1)
     static let agents: [CGColor] = [
-        CGColor(red: 1.00, green: 0.72, blue: 0.20, alpha: 1),
-        CGColor(red: 0.25, green: 0.65, blue: 1.00, alpha: 1),
-        CGColor(red: 0.95, green: 0.35, blue: 0.75, alpha: 1),
-        CGColor(red: 0.20, green: 0.90, blue: 0.60, alpha: 1),
-        CGColor(red: 1.00, green: 0.30, blue: 0.30, alpha: 1)
+        CGColor(red: 1.00, green: 0.74, blue: 0.22, alpha: 1),
+        CGColor(red: 0.28, green: 0.68, blue: 1.00, alpha: 1),
+        CGColor(red: 0.96, green: 0.38, blue: 0.78, alpha: 1),
+        CGColor(red: 0.22, green: 0.92, blue: 0.62, alpha: 1),
+        CGColor(red: 1.00, green: 0.32, blue: 0.32, alpha: 1)
     ]
 }
 
-func squircle(in rect: CGRect) -> CGPath {
-    let radius = rect.width * 0.2237
-    return CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
-}
-
-func gradient(_ colors: [CGColor], locations: [CGFloat]) -> CGGradient {
+func gradient(_ colors: [CGColor], _ locations: [CGFloat]) -> CGGradient {
     CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors as CFArray, locations: locations)!
 }
 
-func drawRing(_ context: CGContext, center: CGPoint, radius: CGFloat, width: CGFloat, color: CGColor, glow: CGFloat, dash: [CGFloat] = []) {
+func point(_ center: CGPoint, _ radius: CGFloat, _ angle: CGFloat) -> CGPoint {
+    CGPoint(x: center.x + cos(angle) * radius, y: center.y + sin(angle) * radius)
+}
+
+func arc(_ context: CGContext, _ center: CGPoint, radius: CGFloat, width: CGFloat, color: CGColor, from: CGFloat = 0, to: CGFloat = .pi * 2, glow: CGFloat = 0) {
     context.saveGState()
-    context.setShadow(offset: .zero, blur: glow, color: color.copy(alpha: 0.9))
+    if glow > 0 {
+        context.setShadow(offset: .zero, blur: glow, color: color.copy(alpha: 0.95))
+    }
     context.setStrokeColor(color)
     context.setLineWidth(width)
     context.setLineCap(.round)
-    context.setLineDash(phase: 0, lengths: dash)
-    context.addArc(center: center, radius: radius, startAngle: 0, endAngle: .pi * 2, clockwise: false)
+    context.addArc(center: center, radius: radius, startAngle: from, endAngle: to, clockwise: false)
     context.strokePath()
     context.restoreGState()
 }
 
-func drawArc(_ context: CGContext, center: CGPoint, radius: CGFloat, width: CGFloat, color: CGColor, start: CGFloat, end: CGFloat, glow: CGFloat) {
+func ticks(_ context: CGContext, _ center: CGPoint, inner: CGFloat, count: Int) {
+    for index in 0..<count {
+        let angle = CGFloat(index) / CGFloat(count) * .pi * 2
+        let major = index % 6 == 0
+        let length: CGFloat = major ? 30 : 15
+        context.setStrokeColor(Palette.cyan.copy(alpha: major ? 0.75 : 0.38)!)
+        context.setLineWidth(major ? 5 : 3)
+        context.setLineCap(.round)
+        context.move(to: point(center, inner, angle))
+        context.addLine(to: point(center, inner + length, angle))
+        context.strokePath()
+    }
+}
+
+func orb(_ context: CGContext, at center: CGPoint, radius: CGFloat, color: CGColor) {
     context.saveGState()
-    context.setShadow(offset: .zero, blur: glow, color: color.copy(alpha: 0.9))
-    context.setStrokeColor(color)
-    context.setLineWidth(width)
-    context.setLineCap(.round)
-    context.addArc(center: center, radius: radius, startAngle: start, endAngle: end, clockwise: false)
-    context.strokePath()
+    context.setShadow(offset: .zero, blur: 46, color: color)
+    context.setFillColor(color)
+    context.addArc(center: center, radius: radius, startAngle: 0, endAngle: .pi * 2, clockwise: false)
+    context.fillPath()
     context.restoreGState()
+
+    context.saveGState()
+    context.addArc(center: center, radius: radius, startAngle: 0, endAngle: .pi * 2, clockwise: false)
+    context.clip()
+    let shade = gradient(
+        [CGColor(red: 1, green: 1, blue: 1, alpha: 0.95), color, color.copy(alpha: 1)!, CGColor(red: 0, green: 0, blue: 0, alpha: 0.35)],
+        [0, 0.3, 0.7, 1]
+    )
+    context.drawRadialGradient(
+        shade,
+        startCenter: CGPoint(x: center.x - radius * 0.3, y: center.y + radius * 0.35), startRadius: 0,
+        endCenter: center, endRadius: radius * 1.15, options: []
+    )
+    context.restoreGState()
+
+    context.setStrokeColor(CGColor(red: 1, green: 1, blue: 1, alpha: 0.55))
+    context.setLineWidth(3)
+    context.addArc(center: center, radius: radius, startAngle: 0, endAngle: .pi * 2, clockwise: false)
+    context.strokePath()
 }
 
 func renderMaster(side: Int) -> CGImage {
-    let size = CGFloat(side)
-    let space = CGColorSpaceCreateDeviceRGB()
     let context = CGContext(
-        data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0, space: space,
-        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0,
+        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
     )!
-    context.scaleBy(x: size / 1024, y: size / 1024)
+    context.scaleBy(x: CGFloat(side) / 1024, y: CGFloat(side) / 1024)
 
     let tile = CGRect(x: 100, y: 100, width: 824, height: 824)
-    let tilePath = squircle(in: tile)
+    let radius = tile.width * 0.2237
+    let tilePath = CGPath(roundedRect: tile, cornerWidth: radius, cornerHeight: radius, transform: nil)
+    let center = CGPoint(x: 512, y: 512)
 
     context.saveGState()
-    context.setShadow(offset: CGSize(width: 0, height: -14), blur: 34, color: CGColor(gray: 0, alpha: 0.5))
+    context.setShadow(offset: CGSize(width: 0, height: -16), blur: 38, color: CGColor(gray: 0, alpha: 0.55))
     context.addPath(tilePath)
-    context.setFillColor(CGColor(red: 0.03, green: 0.05, blue: 0.09, alpha: 1))
+    context.setFillColor(CGColor(red: 0.02, green: 0.04, blue: 0.08, alpha: 1))
     context.fillPath()
     context.restoreGState()
 
     context.saveGState()
     context.addPath(tilePath)
     context.clip()
-    let background = gradient(
-        [
-            CGColor(red: 0.10, green: 0.17, blue: 0.30, alpha: 1),
-            CGColor(red: 0.04, green: 0.07, blue: 0.13, alpha: 1),
-            CGColor(red: 0.01, green: 0.02, blue: 0.04, alpha: 1)
-        ],
-        locations: [0, 0.55, 1]
+
+    context.drawLinearGradient(
+        gradient(
+            [
+                CGColor(red: 0.09, green: 0.15, blue: 0.27, alpha: 1),
+                CGColor(red: 0.03, green: 0.06, blue: 0.12, alpha: 1),
+                CGColor(red: 0.01, green: 0.02, blue: 0.05, alpha: 1)
+            ],
+            [0, 0.5, 1]
+        ),
+        start: CGPoint(x: 512, y: 924), end: CGPoint(x: 512, y: 100), options: []
     )
+
     context.drawRadialGradient(
-        background,
-        startCenter: CGPoint(x: 512, y: 680), startRadius: 0,
-        endCenter: CGPoint(x: 512, y: 560), endRadius: 620,
-        options: [.drawsAfterEndLocation]
+        gradient([Palette.cyan.copy(alpha: 0.34)!, Palette.deep.copy(alpha: 0.12)!, Palette.deep.copy(alpha: 0)!], [0, 0.5, 1]),
+        startCenter: center, startRadius: 0, endCenter: center, endRadius: 400, options: []
     )
 
-    let center = CGPoint(x: 512, y: 590)
+    ticks(context, center, inner: 268, count: 90)
 
-    let halo = gradient(
-        [Palette.cyan.copy(alpha: 0.28)!, Palette.cyan.copy(alpha: 0)!],
-        locations: [0, 1]
-    )
-    context.drawRadialGradient(
-        halo, startCenter: center, startRadius: 0, endCenter: center, endRadius: 330, options: []
-    )
+    arc(context, center, radius: 252, width: 4, color: Palette.cyan.copy(alpha: 0.55)!)
 
-    drawRing(context, center: center, radius: 250, width: 12, color: Palette.cyan.copy(alpha: 0.85)!, glow: 26)
-    drawRing(context, center: center, radius: 200, width: 26, color: Palette.cyan.copy(alpha: 0.55)!, glow: 18, dash: [34, 22])
-    drawArc(context, center: center, radius: 150, width: 18, color: Palette.cyan, start: .pi * 0.15, end: .pi * 0.85, glow: 30)
-    drawArc(context, center: center, radius: 150, width: 18, color: Palette.cyan, start: .pi * 1.15, end: .pi * 1.85, glow: 30)
-    drawArc(context, center: center, radius: 150, width: 18, color: Palette.deepCyan, start: .pi * 0.9, end: .pi * 1.1, glow: 12)
-    drawArc(context, center: center, radius: 150, width: 18, color: Palette.deepCyan, start: -.pi * 0.1, end: .pi * 0.1, glow: 12)
-
-    let core = gradient(
-        [
-            CGColor(red: 1, green: 1, blue: 1, alpha: 1),
-            Palette.cyan,
-            Palette.cyan.copy(alpha: 0)!
-        ],
-        locations: [0, 0.45, 1]
-    )
-    context.saveGState()
-    context.setShadow(offset: .zero, blur: 40, color: Palette.cyan)
-    context.drawRadialGradient(
-        core, startCenter: center, startRadius: 0, endCenter: center, endRadius: 92, options: []
-    )
-    context.restoreGState()
-
-    let bar = CGRect(x: 232, y: 222, width: 560, height: 76)
-    let barPath = CGPath(roundedRect: bar, cornerWidth: 38, cornerHeight: 38, transform: nil)
-    context.addPath(barPath)
-    context.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 0.78))
-    context.fillPath()
-    context.addPath(barPath)
-    context.setStrokeColor(Palette.cyan.copy(alpha: 0.45)!)
-    context.setLineWidth(3)
-    context.strokePath()
-
-    let spacing = bar.width / CGFloat(Palette.agents.count)
+    let orbRadius: CGFloat = 36
+    let orbitRadius: CGFloat = 322
+    arc(context, center, radius: orbitRadius, width: 3, color: Palette.cyan.copy(alpha: 0.3)!)
     for (index, color) in Palette.agents.enumerated() {
-        let x = bar.minX + spacing * (CGFloat(index) + 0.5)
-        let dot = CGPoint(x: x, y: bar.midY)
-        context.saveGState()
-        context.setShadow(offset: .zero, blur: 22, color: color)
-        context.setFillColor(color)
-        context.addArc(center: dot, radius: 18, startAngle: 0, endAngle: .pi * 2, clockwise: false)
-        context.fillPath()
-        context.restoreGState()
-        context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 0.75))
-        context.addArc(center: CGPoint(x: dot.x - 5, y: dot.y + 6), radius: 5, startAngle: 0, endAngle: .pi * 2, clockwise: false)
-        context.fillPath()
+        let angle = .pi / 2 - CGFloat(index) * .pi * 2 / 5
+        let spoke = point(center, 262, angle)
+        let tip = point(center, orbitRadius - orbRadius, angle)
+        context.setStrokeColor(color.copy(alpha: 0.7)!)
+        context.setLineWidth(5)
+        context.setLineCap(.round)
+        context.move(to: spoke)
+        context.addLine(to: tip)
+        context.strokePath()
+        orb(context, at: point(center, orbitRadius, angle), radius: orbRadius, color: color)
     }
+
+    let gap: CGFloat = 0.22
+    for index in 0..<3 {
+        let start = CGFloat(index) * .pi * 2 / 3 + gap + .pi / 6
+        let end = CGFloat(index + 1) * .pi * 2 / 3 - gap + .pi / 6
+        arc(context, center, radius: 200, width: 22, color: Palette.cyan, from: start, to: end, glow: 34)
+    }
+    arc(context, center, radius: 158, width: 5, color: Palette.ice.copy(alpha: 0.7)!, glow: 12)
+
+    let triangle = CGMutablePath()
+    for index in 0..<3 {
+        let corner = point(center, 112, .pi / 2 + CGFloat(index) * .pi * 2 / 3 + .pi)
+        index == 0 ? triangle.move(to: corner) : triangle.addLine(to: corner)
+    }
+    triangle.closeSubpath()
+    context.saveGState()
+    context.setShadow(offset: .zero, blur: 26, color: Palette.cyan)
+    context.setStrokeColor(Palette.ice)
+    context.setLineWidth(9)
+    context.setLineJoin(.round)
+    context.addPath(triangle)
+    context.strokePath()
     context.restoreGState()
 
     context.saveGState()
+    context.setShadow(offset: .zero, blur: 50, color: Palette.cyan)
+    context.drawRadialGradient(
+        gradient(
+            [CGColor(red: 1, green: 1, blue: 1, alpha: 1), Palette.ice, Palette.cyan.copy(alpha: 0)!],
+            [0, 0.4, 1]
+        ),
+        startCenter: center, startRadius: 0, endCenter: center, endRadius: 78, options: []
+    )
+    context.restoreGState()
+
+    let sheen = CGRect(x: 100, y: 512, width: 824, height: 412)
+    context.addPath(CGPath(ellipseIn: CGRect(x: sheen.minX - 120, y: sheen.midY + 150, width: sheen.width + 240, height: 620), transform: nil))
+    context.clip()
+    context.drawLinearGradient(
+        gradient([CGColor(red: 1, green: 1, blue: 1, alpha: 0.08), CGColor(red: 1, green: 1, blue: 1, alpha: 0)], [0, 1]),
+        start: CGPoint(x: 512, y: 924), end: CGPoint(x: 512, y: 660), options: []
+    )
+    context.restoreGState()
+
+    context.saveGState()
+    context.setLineWidth(5)
     context.addPath(tilePath)
-    context.setStrokeColor(CGColor(red: 1, green: 1, blue: 1, alpha: 0.14))
-    context.setLineWidth(3)
-    context.strokePath()
+    context.replacePathWithStrokedPath()
+    context.clip()
+    context.drawLinearGradient(
+        gradient([CGColor(red: 1, green: 1, blue: 1, alpha: 0.38), CGColor(red: 1, green: 1, blue: 1, alpha: 0.04)], [0, 1]),
+        start: CGPoint(x: 512, y: 924), end: CGPoint(x: 512, y: 100), options: []
+    )
     context.restoreGState()
 
     return context.makeImage()!
