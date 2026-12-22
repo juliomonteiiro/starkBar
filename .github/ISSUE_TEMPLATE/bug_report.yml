@@ -1,0 +1,81 @@
+name: Relatar um problema
+description: Algo não funciona como esperado no Stark Bar
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por ajudar. Antes de enviar, procure nas [issues existentes](https://github.com/juliomonteiiro/starkBar/issues) e leia a seção de solução de problemas do [README](https://github.com/juliomonteiiro/starkBar#perguntas-frequentes-e-solução-de-problemas).
+        **Vulnerabilidades não vão aqui.** Use o relato privado descrito no [SECURITY.md](https://github.com/juliomonteiiro/starkBar/blob/main/SECURITY.md).
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: O que aconteceu
+      description: Descreva o problema e o que você esperava que acontecesse.
+      placeholder: Ao abrir o brilho na Touch Bar, a barra dos agentes some e não volta.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Passos para reproduzir
+      placeholder: |
+        1. Abra um agente e deixe-o trabalhando
+        2. Toque em brilho no Control Strip
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: Versão do Stark Bar
+      description: Menu do app > Sobre o Stark Bar.
+      placeholder: "0.3.0"
+    validations:
+      required: true
+  - type: input
+    id: macos-version
+    attributes:
+      label: Versão do macOS
+      placeholder: "macOS 14.7"
+    validations:
+      required: true
+  - type: dropdown
+    id: mac-model
+    attributes:
+      label: Tipo de Mac
+      options:
+        - Intel com Touch Bar
+        - Apple Silicon (sem Touch Bar)
+        - Intel sem Touch Bar
+        - Outro
+    validations:
+      required: true
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Agente envolvido
+      multiple: true
+      options:
+        - Claude Code
+        - Cursor
+        - Codex CLI
+        - Gemini CLI
+        - Copilot CLI
+        - Nenhum em particular
+  - type: input
+    id: agent-version
+    attributes:
+      label: Versão do agente
+      description: Opcional, mas ajuda muito quando o problema envolve hooks.
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Relatório do diagnóstico
+      description: Menu do ícone > Abrir diagnóstico > Copiar relatório. Ele não inclui prompts, comandos nem leituras de sensores. Revise e apague o que não quiser publicar.
+      render: text
+  - type: textarea
+    id: extra
+    attributes:
+      label: Capturas de tela, vídeo ou outras informações

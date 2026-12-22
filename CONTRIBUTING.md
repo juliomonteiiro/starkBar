@@ -6,7 +6,7 @@ Ao participar, você concorda com o [Código de conduta](CODE_OF_CONDUCT.md). Pr
 
 ## Reportar problemas e sugerir ideias
 
-Encontrou um bug, um comportamento estranho ou tem uma ideia? [Abra uma issue no GitHub](https://github.com/juliomonteiiro/starkBar/issues/new) depois de procurar nas [issues existentes](https://github.com/juliomonteiiro/starkBar/issues). Informe a versão do Stark Bar e do macOS, o modelo do Mac, o agente e a versão dele, os passos para reproduzir e o relatório do **Diagnóstico** (menu > **Abrir diagnóstico** > copiar relatório). Revise o relatório antes de publicar. Vulnerabilidades seguem o [SECURITY.md](SECURITY.md) e não devem ir em issue pública.
+Encontrou um bug, um comportamento estranho ou tem uma ideia? [Abra uma issue no GitHub](https://github.com/juliomonteiiro/starkBar/issues/new) depois de procurar nas [issues existentes](https://github.com/juliomonteiiro/starkBar/issues). Informe a versão do Stark Bar e do macOS, o modelo do Mac, o agente e a versão dele, os passos para reproduzir e o relatório do **Diagnóstico** (menu > **Abrir diagnóstico** > copiar relatório). O formulário de nova issue já pede esses dados (modelos em `.github/ISSUE_TEMPLATE`). Revise o relatório antes de publicar. Vulnerabilidades seguem o [SECURITY.md](SECURITY.md) e não devem ir em issue pública.
 
 ## Licença e contribuições
 

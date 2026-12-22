@@ -1,0 +1,35 @@
+name: Sugerir uma ideia
+description: Proponha uma melhoria ou um novo recurso
+title: "[Ideia] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Qual problema ou necessidade isso resolve
+      description: Conte o que você tenta fazer hoje e o que atrapalha.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Como você imagina a solução
+      description: Pode incluir um desenho, exemplo de configuração ou referência de outro app.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área
+      options:
+        - Touch Bar e hologramas
+        - Estatísticas do sistema
+        - Integração com agentes e hooks
+        - Preferências e Diagnóstico
+        - HUD e barra de menus
+        - Instalação e distribuição
+        - Outra
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas que você considerou
