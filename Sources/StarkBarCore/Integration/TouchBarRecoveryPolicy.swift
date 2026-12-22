@@ -6,11 +6,14 @@ enum TouchBarRecoveryPolicy {
         lastPresentAt: Date,
         interval: TimeInterval,
         isPresenting: Bool,
-        hasVisibleLanes: Bool
+        hasVisibleLanes: Bool,
+        isOnScreen: Bool = false,
+        hiddenSince: Date? = nil
     ) -> Bool {
-        guard isPresenting, hasVisibleLanes else {
+        guard isPresenting, hasVisibleLanes, !isOnScreen else {
             return false
         }
-        return now.timeIntervalSince(lastPresentAt) >= interval
+        let reference = max(lastPresentAt, hiddenSince ?? lastPresentAt)
+        return now.timeIntervalSince(reference) >= interval
     }
 }

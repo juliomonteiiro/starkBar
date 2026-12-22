@@ -64,6 +64,7 @@ Resultado da revisão e limpeza em quatro ondas. Quem já instalou os hooks prec
 
 ### Corrigido
 
+- A Touch Bar do Stark Bar não fecha mais controles do sistema (brilho, volume e outros do Control Strip): a reapresentação periódica só acontece quando a barra realmente saiu da tela (`NSTouchBar.isVisible` falso) e depois de `recoverySeconds` contados desse momento. Antes, ela reapresentava a barra a cada 3 s mesmo visível e interrompia o controle aberto.
 - Guia de início com cinco agentes (cerca de 906 pt) não cabia em telas de 800 pt: o conteúdo agora fica numa área com rolagem e a janela tem altura limitada à área visível da tela. A janela passou de 580 para 700 pt de largura: com cinco agentes, os nomes e botões das linhas apareciam truncados ("C…", "Rei…").
 - Diagnóstico: o selo de Hooks do Codex em modo `notify` mostra "Instalado" em vez de contar eventos de hooks que não existem nesse modo.
 - A sondagem de Touch Bar (`TouchBarCapability.liveProbe`) guarda o resultado por 30 s em vez de rodar `ioreg` e `pgrep` na thread principal a cada consulta.

@@ -194,6 +194,7 @@ final class PreferencesWiringTests: XCTestCase {
         XCTAssertEqual(bridge.forceCount, 1)
 
         bridge.lastPresentAt = clock.now
+        XCTAssertFalse(coordinator.recoverPresentationIfNeeded())
         clock.advance(by: TouchBarPreferences.Defaults.recoverySeconds)
         let reasserts = bridge.reassertCount
         XCTAssertTrue(coordinator.recoverPresentationIfNeeded())
@@ -233,6 +234,7 @@ final class PreferencesWiringTests: XCTestCase {
         coordinator.apply(preferences: preferences)
         XCTAssertEqual(coordinator.recoveryWatcher.interval, 10)
         bridge.lastPresentAt = clock.now
+        XCTAssertFalse(coordinator.recoverPresentationIfNeeded())
         clock.advance(by: 9.9)
         XCTAssertFalse(coordinator.recoverPresentationIfNeeded())
         clock.advance(by: 0.1)

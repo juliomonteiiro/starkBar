@@ -5,6 +5,7 @@ import AppKit
 final class FakeGlobalBridge: GlobalTouchBarPresenting {
     var isAvailable = true
     var isPresenting = false
+    var isOnScreen = false
     var lastPresentAt = Date.distantPast
     var lastError: String?
     var forceResult = true

@@ -18,6 +18,10 @@ final class NativeTouchBarBridge: GlobalTouchBarPresenting {
         return probe.frameworkLoadable && probe.requiredSelectorsPresent
     }()
 
+    var isOnScreen: Bool {
+        isPresenting && (presentedTouchBar?.isVisible ?? false)
+    }
+
     @discardableResult
     func present(_ touchBar: NSTouchBar) -> Bool {
         lastError = nil
@@ -44,6 +48,9 @@ final class NativeTouchBarBridge: GlobalTouchBarPresenting {
     func reassert() -> Bool {
         guard isPresenting, let presentedTouchBar else {
             return false
+        }
+        if presentedTouchBar.isVisible {
+            return true
         }
         if Date().timeIntervalSince(lastPresentAt) < Self.reassertThrottle {
             return true

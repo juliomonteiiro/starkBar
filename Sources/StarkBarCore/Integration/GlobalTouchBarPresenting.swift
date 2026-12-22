@@ -5,6 +5,7 @@ import Foundation
 protocol GlobalTouchBarPresenting: AnyObject {
     var isAvailable: Bool { get }
     var isPresenting: Bool { get }
+    var isOnScreen: Bool { get }
     var lastPresentAt: Date { get }
     var lastError: String? { get }
 
@@ -20,4 +21,10 @@ protocol GlobalTouchBarPresenting: AnyObject {
     func dismiss()
     func dismissIfNeeded()
     func presentDiagnosticBar() -> Bool
+}
+
+extension GlobalTouchBarPresenting {
+    var isOnScreen: Bool {
+        isPresenting
+    }
 }

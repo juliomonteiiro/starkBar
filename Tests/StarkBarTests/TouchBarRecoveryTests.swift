@@ -16,6 +16,20 @@ final class TouchBarRecoveryTests: XCTestCase {
         XCTAssertFalse(shouldRefresh(now: now, last: old, hasVisibleLanes: false))
     }
 
+    func testPolicyNeverRefreshesWhileTheBarIsOnScreen() {
+        let now = clock.now
+        let old = now.addingTimeInterval(-3600)
+        XCTAssertFalse(shouldRefresh(now: now, last: old, isOnScreen: true))
+        XCTAssertTrue(shouldRefresh(now: now, last: old, isOnScreen: false))
+    }
+
+    func testPolicyWaitsForTheIntervalSinceTheBarDisappeared() {
+        let now = clock.now
+        let old = now.addingTimeInterval(-3600)
+        XCTAssertFalse(shouldRefresh(now: now, last: old, hiddenSince: now.addingTimeInterval(-interval + 0.5)))
+        XCTAssertTrue(shouldRefresh(now: now, last: old, hiddenSince: now.addingTimeInterval(-interval)))
+    }
+
     func testRecoveryIntervalDefaultIsShortButNotAggressive() {
         let seconds = TouchBarPreferences.Defaults.recoverySeconds
         XCTAssertGreaterThanOrEqual(seconds, 2)
@@ -101,14 +115,18 @@ final class TouchBarRecoveryTests: XCTestCase {
         now: Date,
         last: Date,
         isPresenting: Bool = true,
-        hasVisibleLanes: Bool = true
+        hasVisibleLanes: Bool = true,
+        isOnScreen: Bool = false,
+        hiddenSince: Date? = nil
     ) -> Bool {
         TouchBarRecoveryPolicy.shouldRefresh(
             now: now,
             lastPresentAt: last,
             interval: interval,
             isPresenting: isPresenting,
-            hasVisibleLanes: hasVisibleLanes
+            hasVisibleLanes: hasVisibleLanes,
+            isOnScreen: isOnScreen,
+            hiddenSince: hiddenSince
         )
     }
 }

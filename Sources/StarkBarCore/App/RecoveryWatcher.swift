@@ -8,6 +8,7 @@ final class RecoveryWatcher {
     private let time: TimeSource
     private let hasVisibleLanes: @MainActor () -> Bool
     private var wantsRunning = false
+    private var hiddenSince: Date?
     private(set) var interval: TimeInterval?
     private(set) var timer: Timer?
 
@@ -51,17 +52,30 @@ final class RecoveryWatcher {
         guard let interval else {
             return false
         }
+        let moment = now ?? time.now()
+        trackVisibility(at: moment)
         let shouldRefresh = TouchBarRecoveryPolicy.shouldRefresh(
-            now: now ?? time.now(),
+            now: moment,
             lastPresentAt: bridge.lastPresentAt,
             interval: interval,
             isPresenting: bridge.isPresenting,
-            hasVisibleLanes: hasVisibleLanes()
+            hasVisibleLanes: hasVisibleLanes(),
+            isOnScreen: bridge.isOnScreen,
+            hiddenSince: hiddenSince
         )
         guard shouldRefresh else {
             return false
         }
+        hiddenSince = nil
         return bridge.reassert()
+    }
+
+    private func trackVisibility(at moment: Date) {
+        if bridge.isPresenting, !bridge.isOnScreen {
+            hiddenSince = hiddenSince ?? moment
+        } else {
+            hiddenSince = nil
+        }
     }
 
     private func syncTimer() {

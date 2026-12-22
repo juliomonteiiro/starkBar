@@ -230,6 +230,7 @@ final class RecoveryWatcherTests: XCTestCase {
         let visible = VisibilityFlag()
         let watcher = RecoveryWatcher(bridge: bridge, interval: 10, time: clock.timeSource) { visible.value }
 
+        XCTAssertFalse(watcher.recoverIfNeeded())
         clock.advance(by: 9.9)
         XCTAssertFalse(watcher.recoverIfNeeded())
         clock.advance(by: 0.1)
@@ -240,6 +241,64 @@ final class RecoveryWatcherTests: XCTestCase {
         clock.advance(by: 100)
         XCTAssertFalse(watcher.recoverIfNeeded())
         XCTAssertEqual(bridge.reassertCount, 1)
+    }
+
+    func testNeverReassertsWhileTheBarIsStillOnScreen() {
+        let clock = TestClock()
+        let bridge = FakeGlobalBridge(clock: clock)
+        bridge.isPresenting = true
+        bridge.isOnScreen = true
+        bridge.lastPresentAt = clock.now
+        let watcher = RecoveryWatcher(bridge: bridge, interval: 3, time: clock.timeSource) { true }
+
+        for _ in 0..<120 {
+            clock.advance(by: 1)
+            XCTAssertFalse(watcher.recoverIfNeeded())
+        }
+        XCTAssertEqual(bridge.reassertCount, 0)
+    }
+
+    func testWaitsFullIntervalAfterTheSystemTakesTheBarAwayBeforeReassert() {
+        let clock = TestClock()
+        let bridge = FakeGlobalBridge(clock: clock)
+        bridge.isPresenting = true
+        bridge.isOnScreen = true
+        bridge.lastPresentAt = clock.now
+        let watcher = RecoveryWatcher(bridge: bridge, interval: 3, time: clock.timeSource) { true }
+
+        clock.advance(by: 600)
+        XCTAssertFalse(watcher.recoverIfNeeded())
+
+        bridge.isOnScreen = false
+        XCTAssertFalse(watcher.recoverIfNeeded())
+        clock.advance(by: 2.9)
+        XCTAssertFalse(watcher.recoverIfNeeded())
+        XCTAssertEqual(bridge.reassertCount, 0)
+        clock.advance(by: 0.1)
+        XCTAssertTrue(watcher.recoverIfNeeded())
+        XCTAssertEqual(bridge.reassertCount, 1)
+    }
+
+    func testBarComingBackOnItsOwnCancelsThePendingReassert() {
+        let clock = TestClock()
+        let bridge = FakeGlobalBridge(clock: clock)
+        bridge.isPresenting = true
+        bridge.isOnScreen = false
+        bridge.lastPresentAt = clock.now
+        let watcher = RecoveryWatcher(bridge: bridge, interval: 3, time: clock.timeSource) { true }
+
+        XCTAssertFalse(watcher.recoverIfNeeded())
+        clock.advance(by: 2)
+        bridge.isOnScreen = true
+        XCTAssertFalse(watcher.recoverIfNeeded())
+        clock.advance(by: 10)
+        XCTAssertFalse(watcher.recoverIfNeeded())
+
+        bridge.isOnScreen = false
+        XCTAssertFalse(watcher.recoverIfNeeded())
+        clock.advance(by: 2.9)
+        XCTAssertFalse(watcher.recoverIfNeeded())
+        XCTAssertEqual(bridge.reassertCount, 0)
     }
 
     func testStartIsIdempotentAndStopClearsTheTimer() {
