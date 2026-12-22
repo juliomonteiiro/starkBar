@@ -119,6 +119,7 @@ final class DiagnosticsViewController: NSViewController {
             (.server, Strings.Diagnostics.serverSection, ["server.rack", "network"], .systemBlue),
             (.hooks, Strings.Diagnostics.hooksSection, ["link"], .systemGreen),
             (.environment, Strings.Diagnostics.environmentSection, ["desktopcomputer", "macbook"], .systemGray),
+            (.stats, Strings.Stats.Diagnostics.card, ["chart.bar.xaxis", "gauge.with.dots.needle.67percent"], .systemIndigo),
             (.sessions, Strings.Diagnostics.sessionsCard, ["person.2", "person.crop.circle"], .systemPurple)
         ]
         for (id, title, symbols, tint) in definitions {

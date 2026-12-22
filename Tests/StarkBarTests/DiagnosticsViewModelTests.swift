@@ -20,7 +20,7 @@ final class DiagnosticsViewModelTests: XCTestCase {
         XCTAssertEqual(model.banner.status, .ok)
         XCTAssertEqual(model.banner.headline, Strings.Diagnostics.allGood)
         XCTAssertEqual(model.banner.problemCount, 0)
-        XCTAssertEqual(model.cards.map(\.id), [.touchBar, .server, .hooks, .environment, .sessions])
+        XCTAssertEqual(model.cards.map(\.id), [.touchBar, .server, .hooks, .environment, .stats, .sessions])
         XCTAssertTrue(model.problemRows.isEmpty)
     }
 

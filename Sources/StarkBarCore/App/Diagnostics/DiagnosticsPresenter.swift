@@ -113,6 +113,11 @@ final class DiagnosticsPresenter: DiagnosticWindowDelegate {
             barSelection: LaneSelector.select(
                 lanes: coordinator.presentedLanes,
                 policy: BarSelectionPolicy(preferences: coordinator.preferences)
+            ),
+            stats: StatsDiagnostics(
+                preferences: coordinator.preferences.stats,
+                snapshot: coordinator.metricsSnapshot,
+                status: coordinator.metricsStatus
             )
         )
         return DiagnosticsContent(

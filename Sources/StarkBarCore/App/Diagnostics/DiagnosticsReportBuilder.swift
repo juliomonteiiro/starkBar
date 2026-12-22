@@ -9,6 +9,7 @@ enum DiagnosticsReportBuilder {
         lines += [""] + problemLines(model)
         lines += [compatibilityReport(for: input).renderText(), ""]
         lines += environmentLines(model)
+        lines += [""] + statsLines(model)
         lines += [""] + touchBarLines(input)
         lines += presentationLines(input)
         lines += [""] + serverLines(input)
@@ -83,6 +84,10 @@ enum DiagnosticsReportBuilder {
 
     private static func environmentLines(_ model: DiagnosticsViewModel) -> [String] {
         [Text.environmentSection] + (model.card(.environment)?.rows ?? []).map { Text.line($0.label, $0.value) }
+    }
+
+    private static func statsLines(_ model: DiagnosticsViewModel) -> [String] {
+        [Strings.Stats.Diagnostics.card] + (model.card(.stats)?.rows ?? []).map { Text.line($0.label, $0.value) }
     }
 
     private static func touchBarLines(_ input: DiagnosticsInput) -> [String] {

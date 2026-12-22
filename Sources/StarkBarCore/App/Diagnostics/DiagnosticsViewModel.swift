@@ -94,6 +94,7 @@ struct DiagnosticsViewModel: Equatable, Sendable {
             case server
             case hooks
             case environment
+            case stats
             case sessions
         }
 
@@ -127,6 +128,7 @@ struct DiagnosticsViewModel: Equatable, Sendable {
             Self.serverCard(input),
             Self.hooksCard(input),
             Self.environmentCard(input, memoryFormatter: memoryFormatter),
+            Self.statsCard(input),
             Self.sessionsCard(input)
         ]
         self.cards = cards

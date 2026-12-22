@@ -25,6 +25,7 @@ enum DiagnosticsFactory {
         var names: AgentNames = .standard
         var presentation: PresentationResolution?
         var barSelection: LaneSelection?
+        var stats = StatsDiagnostics()
     }
 
     static func input(_ change: (inout Setup) -> Void = { _ in }) -> DiagnosticsInput {
@@ -77,7 +78,8 @@ enum DiagnosticsFactory {
             homeDirectory: home,
             timeZone: TimeZone(identifier: "UTC") ?? .current,
             presentation: setup.presentation,
-            barSelection: setup.barSelection
+            barSelection: setup.barSelection,
+            stats: setup.stats
         )
     }
 
