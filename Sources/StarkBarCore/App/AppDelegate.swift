@@ -38,7 +38,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTouchBarProvider {
                 makeHUD: { FloatingHUDController() },
                 makeMenuBar: { MenuBarPresenter() }
             ),
-            touchBarProbe: TouchBarCapability.liveProbe(bridge: bridge)
+            touchBarProbe: TouchBarCapability.liveProbe(bridge: bridge),
+            metrics: SystemMetricsSampler()
         )
         let hookActions = HookActionsPresenter(
             manager: { coordinator.hookManager },

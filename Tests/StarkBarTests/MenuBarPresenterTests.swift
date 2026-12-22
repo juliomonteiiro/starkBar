@@ -85,7 +85,7 @@ final class MenuBarPresenterTests: XCTestCase {
         let presenter = makePresenter()
         presenter.update(lanes: [AgentLane(mascot: .jarvis, state: .working)])
         let menu = presenter.makeMenu(for: presenter.model)
-        XCTAssertEqual(menu.items.count, 1 + 1 + MascotKind.allCases.count + 1 + 1)
+        XCTAssertEqual(menu.items.count, 1 + 1 + MascotKind.allCases.count + 1 + 1 + 1)
         XCTAssertEqual(menu.items.first?.title, presenter.model.summary)
         XCTAssertEqual(menu.items.last?.title, Strings.Presentation.MenuBar.openDiagnostics)
         let agentTitles = presenter.model.agents.map(\.title)

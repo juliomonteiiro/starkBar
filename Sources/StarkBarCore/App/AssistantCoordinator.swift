@@ -8,6 +8,7 @@ final class AssistantCoordinator {
     let sessionManager: SessionManager
     let touchBarController = TouchBarController()
     let globalBridge: GlobalTouchBarPresenting
+    let metrics: any SystemMetricsProviding
 
     private(set) var preferences: StarkBarPreferences
     private(set) var hookManager: HookConfigurationManager
@@ -46,6 +47,9 @@ final class AssistantCoordinator {
     private(set) var lastEventDescription = Strings.Diagnostics.none
     private(set) var recentEvents = RecentEventLog()
     var onChange: (() -> Void)?
+    var onMetricsSnapshot: (@MainActor (MetricsSnapshot) -> Void)?
+    private var metricsObservers: [(id: Int, handler: @MainActor (MetricsSnapshot) -> Void)] = []
+    private var nextMetricsObserverID = 0
     var onRecentEventsChange: (([RecentEvent]) -> Void)?
 
     init(
@@ -59,9 +63,11 @@ final class AssistantCoordinator {
         appFocus: AppFocusService = AppFocusService(),
         tapSystem: TapActionSystem = SystemTapActionSystem(),
         surfaceFactories: PresentationSurfaceFactories = .touchBarOnly,
-        touchBarProbe: @escaping @MainActor () -> Bool = { true }
+        touchBarProbe: @escaping @MainActor () -> Bool = { true },
+        metrics: (any SystemMetricsProviding)? = nil
     ) {
         self.preferences = preferences
+        self.metrics = metrics ?? IdleMetricsProvider()
         self.surfaceFactories = surfaceFactories
         self.touchBarProbe = touchBarProbe
         self.globalBridge = globalBridge
@@ -80,8 +86,53 @@ final class AssistantCoordinator {
         presentation.onTap = { [weak self] mascot in
             self?.handleTouchBarTap(on: mascot)
         }
+        bindMetrics()
         bindServer()
         configureTapActionHandlers()
+    }
+
+    var metricsSnapshot: MetricsSnapshot {
+        metrics.latestSnapshot
+    }
+
+    var metricsStatus: MetricsRuntimeStatus {
+        metrics.runtimeStatus
+    }
+
+    var metricsObserverCount: Int {
+        metricsObservers.count
+    }
+
+    func setMetricsVisible(_ visible: Bool, forSurface surface: String) {
+        metrics.setVisible(visible, forSurface: surface)
+    }
+
+    func observeMetrics(_ handler: @escaping @MainActor (MetricsSnapshot) -> Void) -> MetricsObservation {
+        let id = nextMetricsObserverID
+        nextMetricsObserverID += 1
+        metricsObservers.append((id: id, handler: handler))
+        return MetricsObservation { [weak self] in
+            self?.metricsObservers.removeAll { $0.id == id }
+        }
+    }
+
+    private func bindMetrics() {
+        metrics.onSnapshot = { [weak self] snapshot in
+            self?.receive(metrics: snapshot)
+        }
+        presentation.onStatsVisibilityChange = { [weak self] surface, visible in
+            self?.metrics.setVisible(visible, forSurface: surface)
+        }
+        metrics.apply(stats: preferences.stats)
+        presentation.update(metrics: metrics.latestSnapshot)
+    }
+
+    private func receive(metrics snapshot: MetricsSnapshot) {
+        presentation.update(metrics: snapshot)
+        onMetricsSnapshot?(snapshot)
+        for observer in metricsObservers {
+            observer.handler(snapshot)
+        }
     }
 
     var publicTouchBar: NSTouchBar {
@@ -121,6 +172,9 @@ final class AssistantCoordinator {
         }
         if previous.touchBar.effectiveRecoverySeconds != newPreferences.touchBar.effectiveRecoverySeconds {
             recoveryWatcher.configure(interval: newPreferences.touchBar.effectiveRecoverySeconds)
+        }
+        if previous.stats != newPreferences.stats {
+            metrics.apply(stats: newPreferences.stats)
         }
         presentation.apply(preferences: newPreferences)
         refreshAll()
@@ -184,6 +238,7 @@ final class AssistantCoordinator {
 
     func start() {
         hasStarted = true
+        bindMetrics()
         presentation.start()
         startServer()
         refreshAll()
@@ -201,6 +256,8 @@ final class AssistantCoordinator {
         feedbackScheduler.cancelAll()
         presentation.hideSecondarySurfaces()
         globalBridge.dismiss()
+        StatsSurfaceID.all.forEach { metrics.setVisible(false, forSurface: $0) }
+        metrics.onSnapshot = nil
         server.stop()
     }
 

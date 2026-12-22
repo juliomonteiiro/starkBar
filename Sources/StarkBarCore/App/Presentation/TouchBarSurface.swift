@@ -1,10 +1,13 @@
 import Foundation
 
 @MainActor
-final class TouchBarSurface: PresentationSurfaceController {
+final class TouchBarSurface: PresentationSurfaceController, StatsPresentingSurface {
     let controller: TouchBarController
     private let bridge: GlobalTouchBarPresenting
     private let recoveryWatcher: RecoveryWatcher
+    private var reportedStatsVisibility = false
+
+    var onStatsVisibilityChange: (@MainActor (Bool) -> Void)?
 
     init(controller: TouchBarController, bridge: GlobalTouchBarPresenting, recoveryWatcher: RecoveryWatcher) {
         self.controller = controller
@@ -14,6 +17,10 @@ final class TouchBarSurface: PresentationSurfaceController {
 
     var surface: PresentationSurface {
         .touchBar
+    }
+
+    var statsSurfaceID: String {
+        StatsSurfaceID.touchBar
     }
 
     var isPresented: Bool {
@@ -36,11 +43,13 @@ final class TouchBarSurface: PresentationSurfaceController {
             Logger.warning("Integração global indisponível; a Touch Bar pública permanece como fallback.")
         }
         recoveryWatcher.start()
+        reportStatsVisibility(bridge.isAvailable)
     }
 
     func hide() {
         recoveryWatcher.stop()
         bridge.dismissIfNeeded()
+        reportStatsVisibility(false)
     }
 
     func recover() {
@@ -57,6 +66,18 @@ final class TouchBarSurface: PresentationSurfaceController {
 
     func apply(preferences: StarkBarPreferences) {
         controller.apply(preferences: preferences)
+    }
+
+    func update(metrics: MetricsSnapshot) {
+        controller.update(metrics: metrics)
+    }
+
+    private func reportStatsVisibility(_ visible: Bool) {
+        guard visible != reportedStatsVisibility else {
+            return
+        }
+        reportedStatsVisibility = visible
+        onStatsVisibilityChange?(visible)
     }
 
     func refreshMotion() {

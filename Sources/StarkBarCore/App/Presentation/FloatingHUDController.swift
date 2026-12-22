@@ -1,11 +1,13 @@
 import AppKit
 
 @MainActor
-final class FloatingHUDController: NSObject, UserVisibilityControlling {
+final class FloatingHUDController: NSObject, UserVisibilityControlling, StatsPresentingSurface {
     private static let fadeDuration: TimeInterval = 0.2
+    private static let statsGap: CGFloat = 4
 
     let panel: FloatingHUDPanel
     let statusView: TouchBarStatusView
+    let statsView: SystemStatsStripView
     private let zoomHost = HUDZoomHostView(frame: .zero)
     private let background = HUDBackgroundView(frame: .zero)
     private let environment: HologramEnvironment
@@ -19,6 +21,7 @@ final class FloatingHUDController: NSObject, UserVisibilityControlling {
     private var hasAppliedPreferences = false
     private let persistTask = DelayedTask()
     private var reportedState: PersistedState?
+    private var reportedStatsVisibility = false
 
     struct PersistedState: Equatable {
         var hidden: Bool
@@ -30,6 +33,7 @@ final class FloatingHUDController: NSObject, UserVisibilityControlling {
     var onPersistedStateChange: (@MainActor (PersistedState) -> Void)?
     var onTap: (@MainActor (MascotKind) -> Void)?
     var onUserVisibilityChange: (@MainActor (Bool) -> Void)?
+    var onStatsVisibilityChange: (@MainActor (Bool) -> Void)?
 
     var isDraggable = true {
         didSet {
@@ -56,6 +60,7 @@ final class FloatingHUDController: NSObject, UserVisibilityControlling {
         self.environment = environment
         self.displays = displays
         statusView = TouchBarStatusView(environment: environment)
+        statsView = SystemStatsStripView(environment: environment)
         panel = FloatingHUDPanel(contentRect: NSRect(origin: .zero, size: NSSize(width: 100, height: 60)))
         super.init()
         assemble()
@@ -71,11 +76,19 @@ final class FloatingHUDController: NSObject, UserVisibilityControlling {
             self?.onTap?(mascot)
         }
         statusView.acceptsMouseTaps = true
+        statsView.maximumWidth = StatsStripLayout.Budget.hudMaximumWidth
+        statsView.onLayoutChange = { [weak self] _ in
+            self?.relayout()
+        }
         relayout()
     }
 
     var surface: PresentationSurface {
         .hudFlutuante
+    }
+
+    var statsSurfaceID: String {
+        StatsSurfaceID.hud
     }
 
     var isPresented: Bool {
@@ -117,17 +130,25 @@ final class FloatingHUDController: NSObject, UserVisibilityControlling {
         relayout()
     }
 
+    func update(metrics: MetricsSnapshot) {
+        statsView.apply(snapshot: metrics)
+    }
+
     func apply(preferences: StarkBarPreferences) {
         let previous = settings
         settings = preferences.presentation
         adoptPersistedState(previous: previous, isFirst: !hasAppliedPreferences)
         hasAppliedPreferences = true
-        statusView.apply(appearance: TouchBarAppearance(preferences: preferences), reducesMotion: environment.motion.reducesMotion)
+        let appearance = TouchBarAppearance(preferences: preferences)
+        statusView.apply(appearance: appearance, reducesMotion: environment.motion.reducesMotion)
+        statsView.apply(effectsIntensity: appearance.effectsIntensity)
+        statsView.apply(stats: preferences.stats)
         relayout()
     }
 
     func refreshMotion() {
         statusView.refreshMotion(reducesMotion: environment.motion.reducesMotion)
+        statsView.refreshMotion()
     }
 
     func pulseActivity(for mascot: MascotKind) {
@@ -206,6 +227,7 @@ final class FloatingHUDController: NSObject, UserVisibilityControlling {
         panel.contentView = background
         background.addSubview(zoomHost)
         zoomHost.addSubview(statusView)
+        zoomHost.addSubview(statsView)
         background.menu = makeContextMenu()
     }
 
@@ -222,10 +244,18 @@ final class FloatingHUDController: NSObject, UserVisibilityControlling {
     }
 
     private func relayout() {
-        let content = statusView.intrinsicContentSize
+        statsView.contentsZoom = zoom
+        let agents = statusView.intrinsicContentSize
+        let stats = statsView.isEmpty ? NSSize.zero : statsView.intrinsicContentSize
+        let gap = stats.height > 0 ? Self.statsGap : 0
+        let content = NSSize(width: max(agents.width, stats.width), height: agents.height + gap + stats.height)
         let size = HUDLayout.panelSize(content: content, zoom: zoom)
         zoomHost.apply(contentSize: content, zoom: zoom)
-        statusView.frame = NSRect(origin: .zero, size: content)
+        statsView.isHidden = statsView.isEmpty
+        statsView.frame = NSRect(x: ((content.width - stats.width) / 2).rounded(), y: 0, width: stats.width, height: stats.height)
+        statusView.frame = NSRect(
+            x: ((content.width - agents.width) / 2).rounded(), y: stats.height + gap, width: agents.width, height: agents.height
+        )
         background.frame = NSRect(origin: .zero, size: size)
         zoomHost.setFrameOrigin(NSPoint(x: HUDLayout.contentPadding, y: HUDLayout.contentPadding))
         place()
@@ -264,7 +294,17 @@ final class FloatingHUDController: NSObject, UserVisibilityControlling {
         schedulePersist()
     }
 
+    private func reportStatsVisibility() {
+        let visible = wantsPresence && !isHiddenByUser
+        guard visible != reportedStatsVisibility else {
+            return
+        }
+        reportedStatsVisibility = visible
+        onStatsVisibilityChange?(visible)
+    }
+
     private func syncVisibility(animated: Bool) {
+        reportStatsVisibility()
         fadeGeneration += 1
         let generation = fadeGeneration
         let animates = animated && !environment.motion.reducesMotion

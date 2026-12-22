@@ -30,6 +30,8 @@ final class PresentationRouter {
     var onUserVisibilityChange: (@MainActor (Bool) -> Void)?
     var onHUDStateChange: (@MainActor (FloatingHUDController.PersistedState) -> Void)?
     var onSurfaceCreated: (@MainActor (PresentationSurfaceController) -> Void)?
+    var onStatsVisibilityChange: (@MainActor (String, Bool) -> Void)?
+    private(set) var metrics = MetricsSnapshot.empty(at: Date(timeIntervalSince1970: 0))
 
     init(
         touchBar: PresentationSurfaceController,
@@ -49,6 +51,7 @@ final class PresentationRouter {
             touchBarUsable: usable
         ).availableIn(factories)
         touchBar.apply(preferences: preferences)
+        connectStats(touchBar)
     }
 
     var activeSurface: PresentationSurface {
@@ -104,6 +107,11 @@ final class PresentationRouter {
             resolution = next
         }
         onResolutionChange?(resolution)
+    }
+
+    func update(metrics snapshot: MetricsSnapshot) {
+        metrics = snapshot
+        created.values.compactMap { $0 as? StatsPresentingSurface }.forEach { $0.update(metrics: snapshot) }
     }
 
     func update(lanes newLanes: [AgentLane]) {
@@ -181,6 +189,17 @@ final class PresentationRouter {
         }
     }
 
+    private func connectStats(_ controller: PresentationSurfaceController) {
+        guard let presenting = controller as? StatsPresentingSurface else {
+            return
+        }
+        let identifier = presenting.statsSurfaceID
+        presenting.onStatsVisibilityChange = { [weak self] visible in
+            self?.onStatsVisibilityChange?(identifier, visible)
+        }
+        presenting.update(metrics: metrics)
+    }
+
     private func controller(for surface: PresentationSurface) -> PresentationSurfaceController {
         if let existing = created[surface] {
             return existing
@@ -206,6 +225,7 @@ final class PresentationRouter {
         }
         made.apply(preferences: preferences)
         made.update(lanes: lanes)
+        connectStats(made)
         created[surface] = made
         onSurfaceCreated?(made)
         return made

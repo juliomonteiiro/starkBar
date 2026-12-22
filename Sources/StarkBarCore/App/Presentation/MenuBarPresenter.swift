@@ -18,7 +18,7 @@ final class MenuBarAgentCommand: NSObject {
 }
 
 @MainActor
-final class MenuBarPresenter: NSObject, PresentationSurfaceController {
+final class MenuBarPresenter: NSObject, PresentationSurfaceController, StatsPresentingSurface, NSMenuDelegate {
     private nonisolated static let dotDiameter: CGFloat = 6
     private nonisolated static let dotSpacing: CGFloat = 3
     private nonisolated static let imageHeight: CGFloat = 18
@@ -28,11 +28,18 @@ final class MenuBarPresenter: NSObject, PresentationSurfaceController {
     private var statusItem: NSStatusItem?
     private var lanes = AgentLane.allInactive
     private var preferences = StarkBarPreferences.standard
+    private var metrics = MetricsSnapshot.empty(at: Date(timeIntervalSince1970: 0))
+    private var statsParentItem: NSMenuItem?
+    private let statsSubmenu = NSMenu()
+    private var statsRows: [SystemMetric: NSMenuItem] = [:]
+    private var statsRowOrder: [SystemMetric] = []
+    private(set) var isMenuOpen = false
     private(set) var model: MenuBarModel
 
     var onTap: (@MainActor (MascotKind) -> Void)?
     var onAgentAction: (@MainActor (MascotKind, TapAction) -> Void)?
     var onOpenDiagnostics: (@MainActor () -> Void)?
+    var onStatsVisibilityChange: (@MainActor (Bool) -> Void)?
 
     init(
         makeStatusItem: @escaping @MainActor () -> NSStatusItem = { NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength) },
@@ -42,6 +49,19 @@ final class MenuBarPresenter: NSObject, PresentationSurfaceController {
         self.removeStatusItem = removeStatusItem
         model = MenuBarModel(lanes: AgentLane.allInactive, preferences: .standard)
         super.init()
+        statsSubmenu.autoenablesItems = false
+    }
+
+    var statsSurfaceID: String {
+        StatsSurfaceID.menuBar
+    }
+
+    var statsMenuItem: NSMenuItem? {
+        statsParentItem
+    }
+
+    var statsMenuTitles: [String] {
+        statsSubmenu.items.filter { !$0.isHidden }.map(\.title)
     }
 
     var surface: PresentationSurface {
@@ -92,8 +112,28 @@ final class MenuBarPresenter: NSObject, PresentationSurfaceController {
     }
 
     func apply(preferences newPreferences: StarkBarPreferences) {
+        let statsChanged = preferences.stats != newPreferences.stats
         preferences = newPreferences
+        if statsChanged {
+            syncStatsMenu()
+        }
         rebuildModel()
+    }
+
+    func update(metrics snapshot: MetricsSnapshot) {
+        metrics = snapshot
+        syncStatsMenu()
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        isMenuOpen = true
+        syncStatsMenu()
+        onStatsVisibilityChange?(true)
+    }
+
+    func menuDidClose(_ menu: NSMenu) {
+        isMenuOpen = false
+        onStatsVisibilityChange?(false)
     }
 
     func refreshMotion() {}
@@ -105,6 +145,7 @@ final class MenuBarPresenter: NSObject, PresentationSurfaceController {
     func makeMenu(for model: MenuBarModel) -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
+        menu.delegate = self
         let summary = NSMenuItem(title: model.summary, action: nil, keyEquivalent: "")
         summary.isEnabled = false
         menu.addItem(summary)
@@ -113,11 +154,44 @@ final class MenuBarPresenter: NSObject, PresentationSurfaceController {
             menu.addItem(agentItem(for: agent))
         }
         menu.addItem(.separator())
+        menu.addItem(makeStatsItem())
         menu.addItem(commandItem(
             title: Strings.Presentation.MenuBar.openDiagnostics,
             command: MenuBarAgentCommand(mascot: nil, kind: .openDiagnostics)
         ))
         return menu
+    }
+
+    private func makeStatsItem() -> NSMenuItem {
+        statsParentItem?.submenu = nil
+        let item = NSMenuItem(title: Strings.Stats.Strip.menuTitle, action: nil, keyEquivalent: "")
+        item.submenu = statsSubmenu
+        statsParentItem = item
+        syncStatsMenu()
+        return item
+    }
+
+    private func syncStatsMenu() {
+        let readings = StatsReadout.displayed(stats: preferences.stats, snapshot: metrics)
+        let order = readings.map(\.metric)
+        let unit = preferences.stats.temperatureUnit
+        if order != statsRowOrder {
+            statsRowOrder = order
+            statsSubmenu.removeAllItems()
+            for reading in readings {
+                let row = statsRows[reading.metric] ?? NSMenuItem(title: "", action: nil, keyEquivalent: "")
+                row.isEnabled = false
+                statsRows[reading.metric] = row
+                statsSubmenu.addItem(row)
+            }
+        }
+        statsParentItem?.isHidden = readings.isEmpty
+        for reading in readings {
+            let title = StatsReadout.menuTitle(for: reading, temperatureUnit: unit)
+            if let row = statsRows[reading.metric], row.title != title {
+                row.title = title
+            }
+        }
     }
 
     private func rebuildModel() {

@@ -15,7 +15,8 @@ struct CoordinatorFixture {
         ephemeralPort: Bool = false,
         clock: TestClock = TestClock(),
         bridge: FakeGlobalBridge? = nil,
-        workspace: FakeWorkspace = FakeWorkspace()
+        workspace: FakeWorkspace = FakeWorkspace(),
+        metrics: (any SystemMetricsProviding)? = nil
     ) throws -> CoordinatorFixture {
         let home = try TempHome.make(for: testCase)
         let bridge = bridge ?? FakeGlobalBridge(clock: clock)
@@ -29,7 +30,8 @@ struct CoordinatorFixture {
             hookManagerFactory: { TempHome.makeManager(home: home, port: $0) },
             serverFactory: { LocalHTTPServer(port: $0) },
             time: clock.timeSource,
-            appFocus: AppFocusService(workspace: workspace)
+            appFocus: AppFocusService(workspace: workspace),
+            metrics: metrics
         )
         testCase.addTeardownBlock {
             await MainActor.run { coordinator.stop() }
