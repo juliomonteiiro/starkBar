@@ -1,11 +1,12 @@
 import Foundation
 
 struct StarkBarPreferences: Codable, Equatable, Sendable {
-    static let currentSchemaVersion = 5
+    static let currentSchemaVersion = 6
     static let legacySchemaVersion = 1
     static let onboardingIntroducedInSchemaVersion = 3
     static let agentCatalogIntroducedInSchemaVersion = 4
     static let perAgentTapIntroducedInSchemaVersion = 5
+    static let statsIntroducedInSchemaVersion = 6
 
     enum Defaults {
         static let completedFeedbackSeconds: TimeInterval = 4.2
@@ -55,6 +56,7 @@ struct StarkBarPreferences: Codable, Equatable, Sendable {
     var touchBar: TouchBarPreferences
     var bar: BarPreferences
     var presentation: PresentationPreferences
+    var stats: StatsPreferences
     var logLevel: LogLevel
     var hasCompletedOnboarding: Bool
 
@@ -77,6 +79,7 @@ struct StarkBarPreferences: Codable, Equatable, Sendable {
         touchBar: TouchBarPreferences = TouchBarPreferences(),
         bar: BarPreferences = BarPreferences(),
         presentation: PresentationPreferences = PresentationPreferences(),
+        stats: StatsPreferences = StatsPreferences(),
         logLevel: LogLevel = Defaults.logLevel,
         hasCompletedOnboarding: Bool = Defaults.hasCompletedOnboarding
     ) {
@@ -96,6 +99,7 @@ struct StarkBarPreferences: Codable, Equatable, Sendable {
         self.touchBar = touchBar
         self.bar = bar
         self.presentation = presentation
+        self.stats = stats
         self.logLevel = logLevel
         self.hasCompletedOnboarding = hasCompletedOnboarding
     }
@@ -117,6 +121,7 @@ struct StarkBarPreferences: Codable, Equatable, Sendable {
         case touchBar
         case bar
         case presentation
+        case stats
         case logLevel
         case hasCompletedOnboarding
     }
@@ -151,6 +156,7 @@ struct StarkBarPreferences: Codable, Equatable, Sendable {
             touchBar: try container.decodeIfPresent(TouchBarPreferences.self, forKey: .touchBar) ?? TouchBarPreferences(),
             bar: try container.decodeIfPresent(BarPreferences.self, forKey: .bar) ?? BarPreferences(),
             presentation: try container.decodeIfPresent(PresentationPreferences.self, forKey: .presentation) ?? PresentationPreferences(),
+            stats: storedVersion >= Self.statsIntroducedInSchemaVersion ? container.decodeTolerantly(StatsPreferences.self, forKey: .stats) ?? StatsPreferences() : StatsPreferences(),
             logLevel: (try? container.decodeIfPresent(String.self, forKey: .logLevel)).flatMap(LogLevel.init(rawValue:)) ?? Defaults.logLevel,
             hasCompletedOnboarding: try container.decodeIfPresent(Bool.self, forKey: .hasCompletedOnboarding) ?? Defaults.hasCompletedOnboarding
         )
@@ -189,6 +195,7 @@ struct StarkBarPreferences: Codable, Equatable, Sendable {
         try container.encode(touchBar, forKey: .touchBar)
         try container.encode(bar, forKey: .bar)
         try container.encode(presentation, forKey: .presentation)
+        try container.encode(stats, forKey: .stats)
         try container.encode(logLevel, forKey: .logLevel)
         try container.encode(hasCompletedOnboarding, forKey: .hasCompletedOnboarding)
     }
@@ -291,6 +298,7 @@ struct StarkBarPreferences: Codable, Equatable, Sendable {
         result.touchBar = touchBar.sanitized()
         result.bar = bar.sanitized()
         result.presentation = presentation.sanitized()
+        result.stats = stats.sanitized()
         return result
     }
 
@@ -316,6 +324,8 @@ struct StarkBarPreferences: Codable, Equatable, Sendable {
             for mascot in MascotKind.allCases {
                 agents[mascot]?.resetTapSettings()
             }
+        case .stats:
+            stats = standard.stats
         case .advanced:
             inactivityTimeoutSeconds = standard.inactivityTimeoutSeconds
             staleWorkTimeoutSeconds = standard.staleWorkTimeoutSeconds

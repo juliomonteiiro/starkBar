@@ -7,7 +7,7 @@ enum PortableCoreManifest {
 
     static let forbiddenSymbols = ["NSWorkspace", "NSApplication", "NSView", "NSColor", "NSWindow", "NWListener", "NWConnection"]
 
-    static let sweptDirectories = ["Agents", "State", "Session", "Hooks"]
+    static let sweptDirectories = ["Agents", "State", "Session", "Hooks", "Stats"]
 
     static let files: [String] = [
         "Agents/AgentAdapter.swift",
@@ -61,9 +61,18 @@ enum PortableCoreManifest {
         "Core/PreferencesValidation.swift",
         "Core/PresentationPreferences.swift",
         "Core/StarkBarPreferences.swift",
+        "Core/StatsPreferences.swift",
         "Core/TapPreferences.swift",
         "Core/TimeSource.swift",
         "Core/TouchBarPreferences.swift",
+        "Stats/MetricReading.swift",
+        "Stats/MetricUnavailableReason.swift",
+        "Stats/MetricsHistory.swift",
+        "Stats/MetricsSampling.swift",
+        "Stats/MetricsSnapshot.swift",
+        "Stats/StatsFormatting.swift",
+        "Stats/SystemMetric.swift",
+        "Stats/ThresholdPolicy.swift",
         "Server/HTTPRequest.swift",
         "Server/RequestValidator.swift",
         "Integration/TouchBarRecoveryPolicy.swift",

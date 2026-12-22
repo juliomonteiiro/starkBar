@@ -29,7 +29,7 @@ final class PreferencesArchiveTests: XCTestCase {
         let json = text(try PreferencesArchive.encode(sample(), exportedAt: fixedDate))
         XCTAssertTrue(json.contains("\n"))
         XCTAssertTrue(json.contains(#""exportedBy" : "Stark Bar""#))
-        XCTAssertTrue(json.contains(#""schemaVersion" : 5"#))
+        XCTAssertTrue(json.contains(#""schemaVersion" : 6"#))
         XCTAssertTrue(json.contains(#""exportedAt" : "2027-01-15T08:00:00Z""#))
         XCTAssertLessThan(try XCTUnwrap(json.range(of: "exportedAt")).lowerBound, try XCTUnwrap(json.range(of: "exportedBy")).lowerBound)
         XCTAssertFalse(json.contains("/Users"))

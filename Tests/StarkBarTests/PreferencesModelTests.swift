@@ -22,7 +22,7 @@ final class PreferencesModelTests: XCTestCase {
 
     func testDefaults() {
         let preferences = StarkBarPreferences()
-        XCTAssertEqual(preferences.schemaVersion, 5)
+        XCTAssertEqual(preferences.schemaVersion, 6)
         XCTAssertFalse(preferences.hasCompletedOnboarding)
         XCTAssertEqual(preferences.appearance.glowIntensity, 1.0)
         XCTAssertEqual(preferences.appearance.hologramScale, 1.0)
@@ -55,7 +55,7 @@ final class PreferencesModelTests: XCTestCase {
         XCTAssertEqual(decoded.appearance, AppearancePreferences())
         XCTAssertEqual(decoded.tap, TapPreferences())
         XCTAssertEqual(decoded.touchBar, TouchBarPreferences())
-        XCTAssertEqual(decoded.sanitized().schemaVersion, 5)
+        XCTAssertEqual(decoded.sanitized().schemaVersion, 6)
     }
 
     func testEmptyObjectDecodesToStandard() throws {
@@ -255,7 +255,7 @@ final class PreferencesModelTests: XCTestCase {
     }
 
     func testEverySectionIsCovered() {
-        XCTAssertEqual(PreferencesSection.allCases.map(\.rawValue), ["assistants", "appearance", "behavior", "touch", "advanced"])
+        XCTAssertEqual(PreferencesSection.allCases.map(\.rawValue), ["assistants", "appearance", "behavior", "touch", "stats", "advanced"])
         for section in PreferencesSection.allCases {
             var preferences = customized()
             preferences.reset(section, includingServerPort: true)
@@ -284,6 +284,7 @@ final class PreferencesModelTests: XCTestCase {
         preferences.bar = BarPreferences(mode: .limitar, limit: 2, criterion: .recente, pinned: [.ultron], idleStyle: .ocultos, effectsIntensityPercent: 40)
         preferences.presentation = PresentationPreferences(surface: .hudFlutuante, hudPosition: .topRight, hudSize: .large)
         preferences.touchBar = TouchBarPreferences(recoverySeconds: 12, recoveryEnabled: false, showsIdleAgents: true)
+        preferences.stats = StatsPreferences(isEnabled: false, style: .barras, refreshSeconds: .fiveSeconds, temperatureUnit: .fahrenheit)
         return preferences
     }
 }

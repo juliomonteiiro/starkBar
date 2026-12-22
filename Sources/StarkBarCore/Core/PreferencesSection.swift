@@ -5,5 +5,6 @@ enum PreferencesSection: String, CaseIterable, Sendable {
     case appearance
     case behavior
     case touch
+    case stats
     case advanced
 }

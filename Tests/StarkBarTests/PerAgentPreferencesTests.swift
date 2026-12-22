@@ -6,10 +6,10 @@ final class PerAgentPreferencesTests: XCTestCase {
         try JSONDecoder().decode(StarkBarPreferences.self, from: Data(json.utf8))
     }
 
-    func testSchemaVersionIsFiveAndDefaultsAreSensible() {
+    func testSchemaVersionIsSixAndDefaultsAreSensible() {
         let preferences = StarkBarPreferences()
-        XCTAssertEqual(StarkBarPreferences.currentSchemaVersion, 5)
-        XCTAssertEqual(preferences.schemaVersion, 5)
+        XCTAssertEqual(StarkBarPreferences.currentSchemaVersion, 6)
+        XCTAssertEqual(preferences.schemaVersion, 6)
         for mascot in MascotKind.allCases {
             let agent = preferences[agent: mascot]
             XCTAssertEqual(agent.integrationMode, .cliHooks)
@@ -35,7 +35,7 @@ final class PerAgentPreferencesTests: XCTestCase {
             XCTAssertEqual(decoded[agent: mascot].tapAction, .focusApp, mascot.rawValue)
             XCTAssertEqual(decoded.focusBundleIdentifier(for: mascot), "com.apple.dt.Xcode", mascot.rawValue)
         }
-        XCTAssertEqual(decoded.sanitized().schemaVersion, 5)
+        XCTAssertEqual(decoded.sanitized().schemaVersion, 6)
         XCTAssertEqual(decoded.bar, BarPreferences())
         XCTAssertEqual(decoded.presentation, PresentationPreferences())
     }
@@ -70,7 +70,7 @@ final class PerAgentPreferencesTests: XCTestCase {
         defaults.set(Data(json.utf8), forKey: PreferencesStore.storageKey)
         let store = PreferencesStore(defaults: defaults)
         let loaded = store.load()
-        XCTAssertEqual(loaded.schemaVersion, 5)
+        XCTAssertEqual(loaded.schemaVersion, 6)
         XCTAssertEqual(loaded[agent: .friday].tapAction, .focusApp)
         XCTAssertEqual(loaded[agent: .friday].focusBundleIdentifier, "com.apple.Notes")
         store.save(loaded)
@@ -153,7 +153,7 @@ final class PerAgentPreferencesTests: XCTestCase {
         preferences.tap.launchIfClosed = false
         let data = try PreferencesArchive.encode(preferences, exportedAt: Date(timeIntervalSince1970: 0))
         let text = String(decoding: data, as: UTF8.self)
-        XCTAssertTrue(text.contains(#""schemaVersion" : 5"#))
+        XCTAssertTrue(text.contains(#""schemaVersion" : 6"#))
         XCTAssertTrue(text.contains(#""hudPosition" : "topLeft""#))
         XCTAssertEqual(try PreferencesArchive.decode(data), preferences)
         XCTAssertEqual(try PreferencesArchive.encode(preferences, exportedAt: Date(timeIntervalSince1970: 0)), data)
@@ -162,7 +162,7 @@ final class PerAgentPreferencesTests: XCTestCase {
     func testImportingAnOlderArchiveMigratesTheGlobalTap() throws {
         let json = #"{"exportedBy":"Stark Bar","exportedAt":"2027-01-15T08:00:00Z","schemaVersion":4,"preferences":{"schemaVersion":4,"tap":{"action":"focusApp","focusBundleIdentifier":"com.apple.Notes"}}}"#
         let result = try PreferencesArchive.decode(Data(json.utf8))
-        XCTAssertEqual(result.schemaVersion, 5)
+        XCTAssertEqual(result.schemaVersion, 6)
         for mascot in MascotKind.allCases {
             XCTAssertEqual(result[agent: mascot].tapAction, .focusApp)
             XCTAssertEqual(result[agent: mascot].focusBundleIdentifier, "com.apple.Notes")

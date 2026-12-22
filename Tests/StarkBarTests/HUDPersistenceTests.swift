@@ -96,8 +96,8 @@ final class HUDPersistedPreferencesTests: XCTestCase {
         XCTAssertEqual(preferences.presentation, PresentationPreferences())
     }
 
-    func testSchemaVersionIsUnchanged() {
-        XCTAssertEqual(StarkBarPreferences.currentSchemaVersion, 5)
+    func testSchemaVersionIsSix() {
+        XCTAssertEqual(StarkBarPreferences.currentSchemaVersion, 6)
     }
 }
 

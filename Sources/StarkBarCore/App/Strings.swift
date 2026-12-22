@@ -263,6 +263,8 @@ enum Strings {
                 return "Tempos de feedback, limiares de espera, movimento reduzido e as opções da Touch Bar voltam aos valores originais."
             case .touch:
                 return "A ação ao tocar, o app a focar e a abertura quando fechado voltam aos valores originais."
+            case .stats:
+                return statsRestoreMessage
             case .hooks:
                 return ""
             case .advanced:
